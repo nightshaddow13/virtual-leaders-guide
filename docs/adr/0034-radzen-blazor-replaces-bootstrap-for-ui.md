@@ -1,3 +1,7 @@
+---
+status: amended by P2-26 (#241) and P2-24 (#226) - see the added sections below
+---
+
 # Radzen Blazor (free `material` theme) replaces Bootstrap as the UI component library
 
 P2-11 (#33) needed a component library for the dashboard work ahead (P2-9, P2-10, P3-3) instead of each
@@ -113,3 +117,21 @@ Dashboard button became a link in the bar. Menus are native `<details>`, which o
 in Radzen's button classes; `wwwroot/js/menus.js` closes them on an outside click or Escape. On a guide the bar
 shows that guide's Tabs instead of the management links (ADR-0080). Where the text above names
 `SignedInContextStrip` or its styling, this amendment supersedes it.
+
+## Amendment (P2-24, #226)
+
+The first alias block covered the hue and text tokens but not Radzen's neutral scale (`--rz-base-*`,
+`--rz-on-base*`), so stripes, hovers and Light fills kept their light-theme greys under near-white text.
+
+- The neutral scale is aliased onto the `--vlg-*` surfaces and ink, once, so it flips with the theme. The light
+  theme takes the design system's warm greys in place of Radzen's neutral ones.
+- `--rz-info*` is aliased onto `--vlg-dusk`, `--rz-secondary*` onto `--vlg-campfire`, and
+  `--rz-on-info/-secondary/-success/-warning/-danger` onto `--vlg-on-primary`. Radzen's white text was unreadable
+  on the lighter dark-theme hues, as was the pink of its focused grid cells.
+- `app.css` overrides Radzen selectors, not tokens, in one place: the outlined and text variants of the Light
+  style. Radzen uses `--rz-base-200` there as a text colour, and no single value works as both that and a fill.
+- Two new token pairs: `--vlg-ink-strong` for the top of the neutral scale, and `--vlg-scrim` for the dialog
+  backdrop, which has to darken the page in both themes.
+
+`ThemeContrastScenarios` and the Placement Undo scenario (E2E) measure contrast in the browser, so a Radzen
+upgrade that undoes this shows up.

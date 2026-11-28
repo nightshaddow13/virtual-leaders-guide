@@ -184,6 +184,14 @@ public class PlacementManagementScenarios : E2ETestBase
             await Expect(Page.GetByText($"Removed from {morning}")).ToBeVisibleAsync(InteractiveVisible());
             await Expect(Page.Locator(".rz-dialog-title")).ToHaveCountAsync(0);
 
+            // The toast's Undo is a Light text button, readable only because app.css overrides Radzen (P2-24, #226).
+            ILocator undoLabel = Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Undo" }).Locator(".rz-button-text");
+            foreach (ColorScheme scheme in new[] { ColorScheme.Light, ColorScheme.Dark })
+            {
+                await Page.EmulateMediaAsync(new PageEmulateMediaOptions { ColorScheme = scheme });
+                Assert.InRange((await ContrastProbe.MeasureAsync(undoLabel)).Contrast, ContrastProbe.MinTextContrast, 21);
+            }
+
             await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Undo" }).ClickAsync();
             await Expect(Page.Locator(".ptn-lit")).ToHaveCountAsync(2, InteractiveCount());
         });

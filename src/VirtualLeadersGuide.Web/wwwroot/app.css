@@ -38,6 +38,11 @@
     --vlg-line-dark: oklch(0.350 0.012 75);
     --vlg-line-strong-light: oklch(0.400 0.080 162);
     --vlg-line-strong-dark: oklch(0.955 0.008 85);
+    /* --- the far end of Radzen's neutral scale, and the dialog backdrop --- */
+    --vlg-ink-strong-light: oklch(0.248 0.008 60);
+    --vlg-ink-strong-dark: oklch(0.955 0.008 85);
+    --vlg-scrim-light: oklch(0.379 0.008 60);
+    --vlg-scrim-dark: oklch(0.150 0.010 70);
 
     /* --- accents: shared L 0.48 / C ~0.10 in light, hue does the work --- */
     --vlg-moss-light: oklch(0.480 0.100 130); /* primary - action, unlock, brand */
@@ -223,6 +228,33 @@
     --rz-text-title-color: var(--vlg-ink);
     --rz-text-contrast-color: var(--vlg-on-primary);
 
+    /* Radzen's neutral scale (stripes, hovers, borders, Light fills), low steps from the surfaces and high steps
+       toward ink, so it flips with the theme. In light, steps 300-900 match the lightness of the grey each replaces. */
+    --rz-base-50: var(--vlg-surface-raised);
+    --rz-base-100: var(--vlg-canvas);
+    --rz-base-200: var(--vlg-canvas-sunk);
+    --rz-base-300: color-mix(in oklch, var(--vlg-surface), var(--vlg-ink-muted) 17%);
+    --rz-base-400: color-mix(in oklch, var(--vlg-surface), var(--vlg-ink-muted) 37%);
+    --rz-base-500: color-mix(in oklch, var(--vlg-surface), var(--vlg-ink-muted) 55%);
+    --rz-base-600: color-mix(in oklch, var(--vlg-surface), var(--vlg-ink-muted) 80%);
+    --rz-base-700: color-mix(in oklch, var(--vlg-surface), var(--vlg-ink-muted) 93%);
+    --rz-base-800: color-mix(in oklch, var(--vlg-ink-muted), var(--vlg-ink-strong) 37%);
+    --rz-base-900: var(--vlg-ink-strong);
+    --rz-base: var(--rz-base-200);
+    --rz-base-light: var(--rz-base-100);
+    --rz-base-lighter: var(--vlg-surface);
+    --rz-base-dark: var(--rz-base-600);
+    --rz-base-darker: var(--rz-base-900);
+    --rz-on-base: var(--vlg-ink);
+    --rz-on-base-light: var(--vlg-ink);
+    --rz-on-base-lighter: var(--vlg-ink);
+    --rz-on-base-dark: var(--vlg-surface);
+    --rz-on-base-darker: var(--vlg-surface);
+
+    /* The backdrop darkens the page in both themes, so it has its own pair rather than a step of the scale. */
+    --rz-dialog-mask-background-color: var(--vlg-scrim);
+    --rz-notification-container-background-color: var(--vlg-surface);
+
     --rz-primary: var(--vlg-moss);
     --rz-primary-dark: color-mix(in oklch, var(--vlg-moss), black 15%);
     --rz-primary-darker: color-mix(in oklch, var(--vlg-moss), black 30%);
@@ -231,23 +263,41 @@
     --rz-on-primary-lighter: var(--vlg-moss);
     --rz-on-primary: var(--vlg-on-primary);
 
+    --rz-secondary: var(--vlg-campfire);
+    --rz-secondary-dark: color-mix(in oklch, var(--vlg-campfire), black 15%);
+    --rz-secondary-darker: color-mix(in oklch, var(--vlg-campfire), black 30%);
+    --rz-secondary-light: color-mix(in oklch, var(--vlg-campfire), white 25%);
+    --rz-secondary-lighter: var(--vlg-campfire-tint);
+    --rz-on-secondary: var(--vlg-on-primary);
+    --rz-on-secondary-lighter: var(--vlg-ink);
+
     --rz-danger: var(--vlg-clay);
     --rz-danger-dark: color-mix(in oklch, var(--vlg-clay), black 15%);
     --rz-danger-darker: color-mix(in oklch, var(--vlg-clay), black 30%);
     --rz-danger-light: color-mix(in oklch, var(--vlg-clay), white 25%);
     --rz-danger-lighter: var(--vlg-clay-tint);
+    --rz-on-danger: var(--vlg-on-primary);
+
+    --rz-info: var(--vlg-dusk);
+    --rz-info-dark: color-mix(in oklch, var(--vlg-dusk), black 15%);
+    --rz-info-darker: color-mix(in oklch, var(--vlg-dusk), black 30%);
+    --rz-info-light: color-mix(in oklch, var(--vlg-dusk), white 25%);
+    --rz-info-lighter: var(--vlg-dusk-tint);
+    --rz-on-info: var(--vlg-on-primary);
 
     --rz-warning: var(--vlg-amber);
     --rz-warning-dark: color-mix(in oklch, var(--vlg-amber), black 15%);
     --rz-warning-darker: color-mix(in oklch, var(--vlg-amber), black 30%);
     --rz-warning-light: color-mix(in oklch, var(--vlg-amber), white 25%);
     --rz-warning-lighter: var(--vlg-amber-tint);
+    --rz-on-warning: var(--vlg-on-primary);
 
     --rz-success: var(--vlg-moss);
     --rz-success-dark: color-mix(in oklch, var(--vlg-moss), black 15%);
     --rz-success-darker: color-mix(in oklch, var(--vlg-moss), black 30%);
     --rz-success-light: color-mix(in oklch, var(--vlg-moss), white 25%);
     --rz-success-lighter: var(--vlg-moss-tint);
+    --rz-on-success: var(--vlg-on-primary);
 
     --rz-link-color: var(--vlg-link);
     --rz-link-hover-color: var(--vlg-link-hover);
@@ -258,6 +308,19 @@
     --rz-card-border: 1px solid var(--vlg-line);
 
     --rz-outline-color: var(--vlg-focus);
+}
+
+/* The one place Radzen selectors are overridden rather than tokens (ADR-0034, P2-24 amendment): the outlined and
+   text variants of the Light style use --rz-base-200, a fill colour, as their text colour. */
+.rz-variant-outlined.rz-badge-light.rz-shade-default,
+.rz-button.rz-variant-outlined.rz-light.rz-shade-default {
+    color: var(--vlg-ink-muted);
+    box-shadow: inset 0 0 0 var(--rz-border-width) var(--vlg-ink-faint);
+}
+
+.rz-variant-text.rz-badge-light,
+.rz-button.rz-variant-text.rz-light {
+    color: var(--vlg-ink-muted);
 }
 
 /* ===========================================================================
@@ -350,8 +413,7 @@ h1:focus {
 }
 
 /* Dropdown menus in the top bar - native <details> dressed with Radzen classes (ADR-0034). Shared by the
-   account menu and the guide's Tabs. Colours stay on --vlg-* tokens: Radzen's neutral utilities don't follow
-   the dark theme (#226). */
+   account menu and the guide's Tabs. */
 .vlg-menu {
     position: relative;
 }

@@ -406,6 +406,9 @@ public abstract class E2ETestBase : PageTest
         return (id, name);
     }
 
+    /// <summary>The table row containing <paramref name="text"/>.</summary>
+    protected ILocator Row(string text) => Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = text });
+
     /// <summary>The URL of an Event's editor page, given its id.</summary>
     /// <param name="eventId">The Event to link to.</param>
     protected string EventEditorUrl(Guid eventId) => new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}").ToString();

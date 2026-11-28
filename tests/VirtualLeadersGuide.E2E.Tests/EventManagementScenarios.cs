@@ -100,7 +100,7 @@ public class EventManagementScenarios : E2ETestBase
                 new Uri(Fixture.WebBaseUrl, "dashboard").ToString(),
                 InteractiveUrl());
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await Expect(row.GetByText("JUN 12")).ToBeVisibleAsync(
                 InteractiveVisible());
         });
@@ -147,7 +147,7 @@ public class EventManagementScenarios : E2ETestBase
             (_, string name) = await CreateEventAsync("To Delete");
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
 
             ILocator dialog = Page.Locator(".rz-dialog-content");
@@ -166,7 +166,7 @@ public class EventManagementScenarios : E2ETestBase
             (_, string name) = await CreateEventAsync("Not Deleted");
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
 
             ILocator dialog = Page.Locator(".rz-dialog-content");
@@ -216,7 +216,7 @@ public class EventManagementScenarios : E2ETestBase
             await CreateAndSignInDirectorAsync(assignedEventId);
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = assignedName });
+            ILocator row = Row(assignedName);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await Expect(row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" })).Not.ToBeVisibleAsync();
 
@@ -273,7 +273,7 @@ public class EventManagementScenarios : E2ETestBase
                 InteractiveVisible());
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await Expect(row.GetByText("LIVE", new LocatorGetByTextOptions { Exact = true })).ToBeVisibleAsync(
                 InteractiveVisible());
         });
@@ -302,7 +302,7 @@ public class EventManagementScenarios : E2ETestBase
 
             await FilterDashboardByStatusAsync("Cancelled");
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await Expect(row.GetByText("CANCELLED", new LocatorGetByTextOptions { Exact = true })).ToBeVisibleAsync();
         });
@@ -380,7 +380,7 @@ public class EventManagementScenarios : E2ETestBase
             string sourcePasscode = await Page.Locator("#Passcode").InputValueAsync();
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator sourceRow = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = sourceName });
+            ILocator sourceRow = Row(sourceName);
             await sourceRow.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Duplicate" }).ClickAsync();
 
             await Expect(Page).ToHaveURLAsync(
@@ -421,7 +421,7 @@ public class EventManagementScenarios : E2ETestBase
             await CreateAndSignInDirectorAsync(assignedEventId);
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = assignedName });
+            ILocator row = Row(assignedName);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await Expect(row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Duplicate" })).Not.ToBeVisibleAsync();
         });
@@ -501,7 +501,7 @@ public class EventManagementScenarios : E2ETestBase
             (_, string name) = await CreateEventAsync("Draft Guide");
 
             await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString());
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             ILocator openGuide = row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open guide" });
             await Expect(openGuide).ToBeVisibleAsync(InteractiveVisible());
 
@@ -550,7 +550,7 @@ public class EventManagementScenarios : E2ETestBase
 
     private async Task ExpectOpenGuideToShowAsync(string eventName, string slug, string guideText)
     {
-        ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = eventName });
+        ILocator row = Row(eventName);
         ILocator openGuide = row.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Open guide" });
         await Expect(openGuide).ToBeVisibleAsync(InteractiveVisible());
         await Expect(openGuide).ToHaveAttributeAsync("href", $"e/{slug}");
