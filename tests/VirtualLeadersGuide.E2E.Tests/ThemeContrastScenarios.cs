@@ -81,6 +81,32 @@ public class ThemeContrastScenarios : E2ETestBase
             }
         });
 
+    /// <remarks>
+    /// A token pointing at an undefined <c>--vlg-*</c> computes to nothing, which paints as transparent and so
+    /// slips past every contrast assertion above.
+    /// </remarks>
+    [Theory(DisplayName = "Given either theme, when a page loads, then every aliased neutral token and the dialog backdrop resolve")]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task GivenEitherTheme_WhenAPageLoads_ThenEveryAliasedTokenResolves(string theme) =>
+        await RunAsync(
+            async () =>
+            {
+                await ChooseThemeAsync(theme);
+                await Page.GotoAsync(Fixture.WebBaseUrl.ToString());
+
+                string[] unresolved = await Page.EvaluateAsync<string[]>(
+                    """
+                    () => ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900']
+                        .map(step => `--rz-base-${step}`)
+                        .concat('--rz-base-darker', '--rz-dialog-mask-background-color')
+                        .filter(token => !getComputedStyle(document.documentElement).getPropertyValue(token).trim())
+                    """);
+
+                Assert.Empty(unresolved);
+            },
+            $"{nameof(GivenEitherTheme_WhenAPageLoads_ThenEveryAliasedTokenResolves)}_{theme}");
+
     private Task ChooseThemeAsync(string theme) =>
         Page.AddInitScriptAsync($"localStorage.setItem('vlg-theme', '{theme}');");
 
