@@ -407,6 +407,7 @@ public abstract class E2ETestBase : PageTest
     }
 
     /// <summary>The table row containing <paramref name="text"/>.</summary>
+    /// <param name="text">Text that appears in the row.</param>
     protected ILocator Row(string text) => Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = text });
 
     /// <summary>The URL of an Event's editor page, given its id.</summary>
