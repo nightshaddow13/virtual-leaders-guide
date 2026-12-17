@@ -185,11 +185,13 @@ findings or PR comments are resolved:
 1. Merge `origin/main` into the story branch (`git fetch origin`, then `git merge origin/main`). If it brought
    changes in, rerun the tests.
 2. Run the app and exercise the change in the browser, as `docs/agents/testing.md`'s exploratory testing section
-   describes.
+   describes. Save screenshots of what the change touches as you go (both themes, before and after, per
+   `docs/agents/pull-requests.md`), since the PR needs them.
 
 3. Report the results and leave the app running so the user can look. Wait for them to say they're happy.
 4. Once they are, clean up the app (stop the AppHost, close the browser tabs opened for testing, remove any
-   containers that run left behind), then commit, push and create the PR if it isn't already created.
+   containers that run left behind), then commit, push and create the PR if it isn't already created. The PR
+   description includes a `## Screenshots` section, or "No visible change." (`docs/agents/pull-requests.md`).
 
 This applies to every story, test-only and backend-only ones included: drive the flow the change touches. The
 plan's `## Verification` carries these steps too.
