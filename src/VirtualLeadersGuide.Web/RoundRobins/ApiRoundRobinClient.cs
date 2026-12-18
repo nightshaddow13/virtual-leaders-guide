@@ -103,7 +103,8 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
     /// <remarks>
     /// Api answers 200 with the resource when it changed something the caller didn't send (a trimmed name) and 204
     /// otherwise, so a 204 is followed by a read: the caller always gets back what is actually stored. A 404 on that
-    /// read means the Round Robin was deleted in between.
+    /// read means the Round Robin was deleted in between. A blank <paramref name="name"/> is sent as an empty string,
+    /// not null: nulls are left out of the body, which would leave the stored name untouched instead of clearing it.
     /// </remarks>
     public async Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<FormError> Errors)> UpdateAsync(
         Guid id, string? name, DateTimeOffset startsAt, int sessionMinutes, int changeoverMinutes, int sessionCount,
@@ -117,7 +118,6 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
                 Id = id.ToString(),
                 Attributes = new RoundRobinAttributesDto
                 {
-                    // Not written when null (JsonOptions), so a blank name must go as an empty string to clear it.
                     Name = string.IsNullOrWhiteSpace(name) ? "" : name.Trim(),
                     StartsAt = startsAt,
                     SessionMinutes = sessionMinutes,
