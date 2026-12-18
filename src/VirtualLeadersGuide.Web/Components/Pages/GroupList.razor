@@ -1,4 +1,5 @@
 @page "/dashboard/events/{EventId:guid}/groups"
+@using VirtualLeadersGuide.Web.Groups
 @attribute [Authorize]
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 
@@ -32,7 +33,7 @@
         </RadzenBreadCrumb>
 
         <h1 class="grp-title">Groups</h1>
-        <p class="grp-caption">SHARED BY EVERY ROUND ROBIN ON THIS EVENT</p>
+        <p class="grp-caption">@CaptionText</p>
         <p class="grp-help">A Group is just a name — a den, patrol or crew that moves together. Each Round Robin picks which Groups rotate through it.</p>
 
         <EditForm EditContext="editContext" OnValidSubmit="AddAsync">
@@ -50,5 +51,22 @@
                 <p class="rz-messages-error grp-error" role="alert">@addErrorMessage</p>
             }
         </EditForm>
+
+        @if (groups.Count == 0)
+        {
+            <div class="grp-empty">
+                <span class="grp-empty-title">No Groups yet</span>
+                <span class="grp-empty-text">Name the dens or patrols that will rotate together. You can add them before any Round Robin exists.</span>
+            </div>
+        }
+        else
+        {
+            <ul class="grp-list" aria-label="Groups">
+                @foreach (GroupDto group in groups)
+                {
+                    <li class="grp-row" @key="group.Id">@group.Name</li>
+                }
+            </ul>
+        }
         break;
 }

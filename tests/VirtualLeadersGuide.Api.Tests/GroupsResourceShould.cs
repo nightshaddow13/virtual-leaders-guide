@@ -217,6 +217,36 @@ public class GroupsResourceShould : IAsyncLifetime
         Assert.Equal([visible.Id.ToString()], ids);
     }
 
+    /// <remarks>
+    /// Sends the query <c>ApiGroupClient.ListAsync</c> sends (P7-3, #147). Seeded out of order, with a SortOrder tie
+    /// ("Bravo" and "Alpha" at 1) that only the Name tie-breaker settles, on an Event with another Event's Group beside it.
+    /// </remarks>
+    [Fact]
+    public async Task ReturnTheEventsGroupsBySortOrderThenName_WhenFilteredByEvent_ForGetCollection()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Event other = await _factory.CreateEventAsync();
+        await _factory.CreateGroupAsync(@event.Id, "Charlie", sortOrder: 2);
+        await _factory.CreateGroupAsync(@event.Id, "Bravo", sortOrder: 1);
+        await _factory.CreateGroupAsync(@event.Id, "Zulu", sortOrder: 0);
+        await _factory.CreateGroupAsync(@event.Id, "Alpha", sortOrder: 1);
+        await _factory.CreateGroupAsync(other.Id, "Elsewhere", sortOrder: 0);
+        using HttpClient client = AdminClient();
+        string filter = Uri.EscapeDataString($"equals(eventId,'{@event.Id}')");
+
+        HttpResponseMessage response = await SendAsync(
+            client, HttpMethod.Get, $"/api/groups?filter={filter}&sort=sortOrder,name&page[size]=9999");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        string[] names =
+        [
+            .. document.RootElement.GetProperty("data").EnumerateArray()
+                .Select(e => e.GetProperty("attributes").GetProperty("name").GetString()!)
+        ];
+        Assert.Equal(["Zulu", "Alpha", "Bravo", "Charlie"], names);
+    }
+
     [Fact]
     public async Task RejectWithForbidden_WhenAnUnassignedDirectorReadsAGroupOnAnotherEvent_ForGetSingle()
     {
