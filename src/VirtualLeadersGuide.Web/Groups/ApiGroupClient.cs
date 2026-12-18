@@ -1,0 +1,109 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using VirtualLeadersGuide.Web.Authorization;
+using VirtualLeadersGuide.Web.Identity;
+using VirtualLeadersGuide.Web.JsonApi;
+
+namespace VirtualLeadersGuide.Web.Groups;
+
+/// <summary>Thin HTTP client over Api's <c>/api/groups</c> JSON:API resource (P7-2, #146).</summary>
+/// <remarks>
+/// Mirrors <c>Activities.ApiActivityClient</c>: typed outcomes for expected non-2xx responses, and
+/// <see cref="GroupDataUnavailableException"/> for everything else.
+/// </remarks>
+/// <param name="apiClient">Sends each request with the internal JWT <c>/api/*</c> requires.</param>
+public sealed class ApiGroupClient(InternalApiClient apiClient)
+{
+    private const string JsonApiMediaType = "application/vnd.api+json";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    /// <summary>Creates a new Group at the end of the given Event's Groups.</summary>
+    /// <param name="eventId">The Event this Group belongs to.</param>
+    /// <param name="name">The Group's display Name.</param>
+    /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
+    /// <returns>
+    /// The outcome, with the created Group on <see cref="GroupWriteOutcome.Success"/> and <see langword="null"/> otherwise,
+    /// and, on <see cref="GroupWriteOutcome.Invalid"/>, the JSON:API error pointers that say which field was rejected
+    /// (<c>/data/attributes/eventId</c>, <c>/data/attributes/name</c>); empty otherwise.
+    /// </returns>
+    /// <exception cref="GroupDataUnavailableException">Api is unreachable or answered with an unexpected status.</exception>
+    public async Task<(GroupWriteOutcome Outcome, GroupDto? Group, IReadOnlyList<string> Pointers)> CreateAsync(
+        Guid eventId, string name, CancellationToken cancellationToken)
+    {
+        var body = new GroupDocument
+        {
+            Data = new GroupResourceObject
+            {
+                Type = "groups",
+                Attributes = new GroupAttributesDto { EventId = eventId, Name = name }
+            }
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/groups");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
+        request.Content = JsonContent.Create(body, options: JsonOptions);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
+
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Forbidden:
+                return (GroupWriteOutcome.Forbidden, null, []);
+            case HttpStatusCode.Conflict:
+                return (GroupWriteOutcome.Conflict, null, []);
+            case HttpStatusCode.UnprocessableEntity:
+                return (GroupWriteOutcome.Invalid, null, await ReadErrorPointersAsync(response, cancellationToken));
+            case HttpStatusCode.Created:
+                GroupDocument created = (await response.Content.ReadFromJsonAsync<GroupDocument>(JsonOptions, cancellationToken))!;
+                return (GroupWriteOutcome.Success, ToDto(created.Data), []);
+            default:
+                throw new GroupDataUnavailableException(
+                    $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
+                    new HttpRequestException(response.ReasonPhrase));
+        }
+    }
+
+    /// <remarks>Lets <see cref="AuthorizationDataUnavailableException"/> through unchanged, as <c>ApiActivityClient</c> does.</remarks>
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await apiClient.SendAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not AuthorizationDataUnavailableException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new GroupDataUnavailableException("The Group store (Api) is unreachable.", ex);
+        }
+    }
+
+    /// <remarks>An unreadable body yields no pointers rather than failing: the caller then shows its generic message.</remarks>
+    private static async Task<IReadOnlyList<string>> ReadErrorPointersAsync(
+        HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ErrorDocument? document = await response.Content.ReadFromJsonAsync<ErrorDocument>(JsonOptions, cancellationToken);
+            return document is null ? [] : [.. document.Errors.Select(error => error.Source?.Pointer).OfType<string>()];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static GroupDto ToDto(GroupResourceObject resource) => new()
+    {
+        Id = Guid.Parse(resource.Id!),
+        EventId = resource.Attributes!.EventId!.Value,
+        Name = resource.Attributes.Name!,
+        SortOrder = resource.Attributes.SortOrder!.Value
+    };
+}

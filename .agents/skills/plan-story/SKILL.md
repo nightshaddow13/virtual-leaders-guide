@@ -119,11 +119,12 @@ component-scoped `.razor.css`, never global CSS (ADR-0034/0038/0040); bUnit test
 existing test infra (`RadzenTestServices`, `ApiClientTestFactory`, `FakeUserManagerFactory`,
 `IdentityTestServices`) where the story touches Blazor. Verification names real commands — `dotnet
 build`, `dotnet test <project>`, an `ef migrations has-pending-model-changes` check where the schema
-changes, `/run` under Aspire. It always ends on this sequence: run `/code-review` against `main` before
-opening the PR, resolve the review findings and any PR comments, merge `origin/main` into the branch,
-run the app and test it in Chrome, then, once the user is happy with the results, clean up the app and open
-the PR if there isn't one (step 8). It opens by stating that the tests must be run, and pass, before the story is reported done
-(step 8).
+changes, `/run` under Aspire. It always ends on this sequence: once the tests pass, commit, push and open a
+**draft** PR; run `/code-review` against `main`, which posts its findings as inline comments on that PR; stop
+and wait for the user to reply to them; read the replies and make the changes; merge `origin/main` into the
+branch; run the app and test it in Chrome; then, once the user is happy with the results, clean up the app, add
+the screenshots to the PR description and mark the PR ready (step 8). It opens by stating that the tests must be
+run, and pass, before the story is reported done (step 8).
 
 Completion: every section above is present, and every file path is real or explicitly marked `(new)`.
 
@@ -179,19 +180,24 @@ All implementation, builds and test runs for the story then happen inside that w
 `## Verification` carries both: that doc's per-project commands, and the rule that they pass before the story
 is reported done.
 
-**Resolving review comments is always followed by merging main and testing in Chrome** — once `/code-review`
-findings or PR comments are resolved:
+**The review happens on a draft PR, and answering it is always followed by merging main and testing in Chrome:**
 
-1. Merge `origin/main` into the story branch (`git fetch origin`, then `git merge origin/main`). If it brought
+1. Once the tests pass, commit, push and open a **draft** PR (`gh pr create --draft`). Push with an explicit
+   upstream (`git push -u origin <branch>`): `git worktree add ... origin/main` leaves the branch tracking
+   `origin/main`, where a bare `git push` would go. The description has the summary and a `## Screenshots`
+   section reading "Pending: added after the Chrome pass." (`docs/agents/pull-requests.md`).
+2. Run `/code-review` against `main`. It posts its findings on the PR as inline comments, each a decision with a
+   recommendation (its step 6). Tell the user they are up, then stop and wait for their replies.
+3. When they say they have replied, read the replies and make the changes (its step 7), and run the affected tests.
+4. Merge `origin/main` into the story branch (`git fetch origin`, then `git merge origin/main`). If it brought
    changes in, rerun the tests.
-2. Run the app and exercise the change in the browser, as `docs/agents/testing.md`'s exploratory testing section
+5. Run the app and exercise the change in the browser, as `docs/agents/testing.md`'s exploratory testing section
    describes. Save screenshots of what the change touches as you go (both themes, before and after, per
    `docs/agents/pull-requests.md`), since the PR needs them.
-
-3. Report the results and leave the app running so the user can look. Wait for them to say they're happy.
-4. Once they are, clean up the app (stop the AppHost, close the browser tabs opened for testing, remove any
-   containers that run left behind), then commit, push and create the PR if it isn't already created. The PR
-   description includes a `## Screenshots` section, or "No visible change." (`docs/agents/pull-requests.md`).
+6. Report the results and leave the app running so the user can look. Wait for them to say they're happy.
+7. Once they are, clean up the app (stop the AppHost, close the browser tabs opened for testing, remove any
+   containers that run left behind), publish the screenshots, then replace the PR's `## Screenshots` placeholder
+   with them, or with "No visible change." (`gh pr edit --body`), and mark it ready (`gh pr ready`). Do not merge it.
 
 This applies to every story, test-only and backend-only ones included: drive the flow the change touches. The
 plan's `## Verification` carries these steps too.

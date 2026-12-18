@@ -16,7 +16,7 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125021227_AddInfoPagePlacementSchema";
+    public override string LastMigrationId => "20261217020409_AddGroupSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -427,6 +427,34 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("FacilityTypes", t =>
                     {
                         t.HasCheckConstraint("CK_FacilityTypes_Name_NotEmpty", "TRIM(Name) <> ''");
+                    });
+            });
+
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.Group", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId", "Name")
+                    .IsUnique();
+
+                b.ToTable("Groups", t =>
+                    {
+                        t.HasCheckConstraint("CK_Groups_Name_NotEmpty", "TRIM(Name) <> ''");
                     });
             });
 
@@ -869,6 +897,17 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("FacilityType");
+            });
+
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.Group", b =>
+            {
+                b.HasOne("VirtualLeadersGuide.Api.Data.Event", "Event")
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Event");
             });
 
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.InfoPagePlacement", b =>
