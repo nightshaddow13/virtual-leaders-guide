@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Radzen;
+using VirtualLeadersGuide.Contracts;
 using VirtualLeadersGuide.Web.Authorization;
 using VirtualLeadersGuide.Web.Components.Shared;
 using VirtualLeadersGuide.Web.Events;
@@ -42,6 +43,8 @@ public partial class GroupList
     private string? addErrorMessage;
     private bool isSaving;
     private bool focusNameAfterRender;
+
+    private const string GenericAddError = "Something went wrong adding this Group. Try again.";
 
     /// <remarks>Gates on <see cref="ApiEventClient.GetEventAsync"/>: the route carries only an <see cref="EventId"/>, so that is the entire access check.</remarks>
     protected override async Task OnParametersSetAsync()
@@ -121,7 +124,7 @@ public partial class GroupList
 
         try
         {
-            (GroupWriteOutcome outcome, _) = await GroupClient.CreateAsync(EventId, name, CancellationToken.None);
+            (GroupWriteOutcome outcome, _, IReadOnlyList<string> pointers) = await GroupClient.CreateAsync(EventId, name, CancellationToken.None);
             switch (outcome)
             {
                 case GroupWriteOutcome.Success:
@@ -136,18 +139,41 @@ public partial class GroupList
                     addErrorMessage = $"“{name}” is already a Group on this Event. Names are unique per Event, ignoring case.";
                     focusNameAfterRender = true;
                     break;
+                case GroupWriteOutcome.Invalid:
+                    addErrorMessage = InvalidMessage(pointers);
+                    break;
                 default:
-                    addErrorMessage = "Something went wrong adding this Group. Try again.";
+                    addErrorMessage = GenericAddError;
                     break;
             }
         }
         catch (GroupDataUnavailableException)
         {
-            addErrorMessage = "Something went wrong adding this Group. Try again.";
+            addErrorMessage = GenericAddError;
         }
         finally
         {
             isSaving = false;
         }
+    }
+
+    /// <remarks>
+    /// Normal use rarely reaches either specific message: the Event comes from an already-verified route and
+    /// the form caps the Name before Api sees it. They cover an Event deleted mid-session and a form/Api limit
+    /// that has drifted apart. Anything else, including an unreadable body, gets the generic message.
+    /// </remarks>
+    private static string InvalidMessage(IReadOnlyList<string> pointers)
+    {
+        if (pointers.Contains("/data/attributes/eventId"))
+        {
+            return "This Event no longer exists. Try again from the dashboard.";
+        }
+
+        if (pointers.Contains("/data/attributes/name"))
+        {
+            return $"That name can't be used. Group names are at most {GroupLimits.NameMaxLength} characters.";
+        }
+
+        return GenericAddError;
     }
 }

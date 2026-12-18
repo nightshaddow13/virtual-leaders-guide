@@ -45,10 +45,11 @@ public class ApiGroupClientShould
             data = new { type = "groups", id = groupId.ToString(), attributes = new { eventId, name = "Den 1", sortOrder = 3 } }
         });
 
-        (GroupWriteOutcome outcome, GroupDto? group) =
+        (GroupWriteOutcome outcome, GroupDto? group, IReadOnlyList<string> pointers) =
             await ApiClientTestFactory.CreateGroupClient(handler).CreateAsync(eventId, "Den 1", CancellationToken.None);
 
         Assert.Equal(GroupWriteOutcome.Success, outcome);
+        Assert.Empty(pointers);
         Assert.Equal(groupId, group?.Id);
         Assert.Equal(eventId, group?.EventId);
         Assert.Equal("Den 1", group?.Name);
@@ -58,16 +59,44 @@ public class ApiGroupClientShould
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, GroupWriteOutcome.Forbidden)]
     [InlineData(HttpStatusCode.Conflict, GroupWriteOutcome.Conflict)]
-    [InlineData(HttpStatusCode.UnprocessableEntity, GroupWriteOutcome.Invalid)]
     public async Task ReturnTheMatchingOutcome_WhenApiRejectsTheCreate_ForCreateAsync(HttpStatusCode status, GroupWriteOutcome expected)
     {
         var handler = StubHttpMessageHandler.RespondingWith(status);
 
-        (GroupWriteOutcome outcome, GroupDto? group) =
+        (GroupWriteOutcome outcome, GroupDto? group, IReadOnlyList<string> pointers) =
             await ApiClientTestFactory.CreateGroupClient(handler).CreateAsync(Guid.NewGuid(), "Den 1", CancellationToken.None);
 
         Assert.Equal(expected, outcome);
         Assert.Null(group);
+        Assert.Empty(pointers);
+    }
+
+    [Fact]
+    public async Task ReturnTheErrorPointers_WhenApiRejectsTheCreateAsInvalid_ForCreateAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.UnprocessableEntity, new
+        {
+            errors = new[] { new { status = "422", title = "Input validation failed.", source = new { pointer = "/data/attributes/name" } } }
+        });
+
+        (GroupWriteOutcome outcome, GroupDto? group, IReadOnlyList<string> pointers) =
+            await ApiClientTestFactory.CreateGroupClient(handler).CreateAsync(Guid.NewGuid(), "Den 1", CancellationToken.None);
+
+        Assert.Equal(GroupWriteOutcome.Invalid, outcome);
+        Assert.Null(group);
+        Assert.Equal(["/data/attributes/name"], pointers);
+    }
+
+    [Fact]
+    public async Task ReturnNoPointers_WhenTheInvalidBodyIsUnreadable_ForCreateAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.UnprocessableEntity);
+
+        (GroupWriteOutcome outcome, _, IReadOnlyList<string> pointers) =
+            await ApiClientTestFactory.CreateGroupClient(handler).CreateAsync(Guid.NewGuid(), "Den 1", CancellationToken.None);
+
+        Assert.Equal(GroupWriteOutcome.Invalid, outcome);
+        Assert.Empty(pointers);
     }
 
     [Fact]

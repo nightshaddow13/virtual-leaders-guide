@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using VirtualLeadersGuide.Contracts;
 using VirtualLeadersGuide.Identity.Contracts;
 
 namespace VirtualLeadersGuide.Api.Data;
@@ -336,7 +337,7 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     {
         entity.ToTable("Groups", ConfigureGroupCheckConstraints);
 
-        entity.Property(g => g.Name).HasMaxLength(Group.NameMaxLength);
+        entity.Property(g => g.Name).HasMaxLength(GroupLimits.NameMaxLength);
 
         entity.HasOne(g => g.Event)
             .WithMany()

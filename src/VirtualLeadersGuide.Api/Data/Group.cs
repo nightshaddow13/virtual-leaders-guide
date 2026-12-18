@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using VirtualLeadersGuide.Contracts;
 using JsonApiDotNetCore.Resources;
 using JsonApiDotNetCore.Resources.Annotations;
 
@@ -15,10 +16,6 @@ namespace VirtualLeadersGuide.Api.Data;
 [Resource]
 public class Group : Identifiable<Guid>
 {
-    /// <summary>The most characters a <see cref="Name"/> may hold.</summary>
-    /// <remarks>Short on purpose: a Name labels one row of a rotation grid, including on a phone.</remarks>
-    public const int NameMaxLength = 50;
-
     /// <summary>The <see cref="Data.Event.Id"/> this Group belongs to. Set at creation and permanent - no <see cref="AttrCapabilities.AllowChange"/>.</summary>
     [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate
         | AttrCapabilities.AllowFilter | AttrCapabilities.AllowSort)]
@@ -34,7 +31,7 @@ public class Group : Identifiable<Guid>
     /// the database column.
     /// </remarks>
     [Attr]
-    [MaxLength(NameMaxLength)]
+    [MaxLength(GroupLimits.NameMaxLength)]
     public required string Name { get; set => field = value.Trim(); }
 
     /// <summary>This Group's position among its Event's Groups. Assigned by the server on create.</summary>

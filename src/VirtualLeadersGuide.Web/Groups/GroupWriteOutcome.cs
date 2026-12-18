@@ -12,6 +12,6 @@ public enum GroupWriteOutcome
     /// <summary>Another Group on the Event already has this Name, ignoring case.</summary>
     Conflict,
 
-    /// <summary>Api rejected the request as invalid: an unknown Event, or a Name it won't accept.</summary>
+    /// <summary>Api rejected the request as invalid: an unknown Event, or a Name it won't accept (the client's pointers say which).</summary>
     Invalid
 }

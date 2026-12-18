@@ -80,12 +80,36 @@ public class GroupListShould : BunitContext
         Assert.Contains("You don't have access to this Event", cut.Markup, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.UnprocessableEntity)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    public void ShowAGenericError_WhenTheCreateFailsOtherwise_ForAddAsync(HttpStatusCode status)
+    [Fact]
+    public void ShowAGenericError_WhenTheCreateFailsOtherwise_ForAddAsync()
     {
-        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(status));
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError));
+
+        Add(cut, "Den 1");
+
+        Assert.Equal("Something went wrong adding this Group. Try again.", cut.Find("[role=alert]").TextContent);
+    }
+
+    [Theory]
+    [InlineData("/data/attributes/eventId", "This Event no longer exists. Try again from the dashboard.")]
+    [InlineData("/data/attributes/name", "That name can't be used. Group names are at most 50 characters.")]
+    [InlineData("/data/attributes/other", "Something went wrong adding this Group. Try again.")]
+    public void ShowAMessageForTheRejectedField_WhenApiRespondsWithInvalid_ForAddAsync(string pointer, string expected)
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.UnprocessableEntity, new
+        {
+            errors = new[] { new { status = "422", title = "Input validation failed.", source = new { pointer } } }
+        }));
+
+        Add(cut, "Den 1");
+
+        Assert.Equal(expected, cut.Find("[role=alert]").TextContent);
+    }
+
+    [Fact]
+    public void ShowTheGenericError_WhenTheInvalidResponseHasNoReadableBody_ForAddAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.UnprocessableEntity));
 
         Add(cut, "Den 1");
 
