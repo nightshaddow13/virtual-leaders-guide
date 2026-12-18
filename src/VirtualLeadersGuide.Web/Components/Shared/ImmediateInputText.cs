@@ -23,6 +23,7 @@ public class ImmediateInputText : InputText
         builder.AddAttribute(4, "oninput",
             EventCallback.Factory.CreateBinder<string?>(this, value => CurrentValueAsString = value, CurrentValueAsString));
         builder.SetUpdatesAttributeName("value");
+        builder.AddElementReferenceCapture(5, reference => Element = reference);
         builder.CloseElement();
     }
 }
