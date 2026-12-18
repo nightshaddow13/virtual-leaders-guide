@@ -8,6 +8,81 @@ namespace VirtualLeadersGuide.Web.Tests;
 public class ApiGroupClientShould
 {
     [Fact]
+    public async Task GetTheEventsGroupsInOrderInOnePage_WhenListing_ForListAsync()
+    {
+        var eventId = Guid.NewGuid();
+        HttpMethod? method = null;
+        Uri? uri = null;
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            method = request.Method;
+            uri = request.RequestUri;
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        });
+
+        await ApiClientTestFactory.CreateGroupClient(handler).ListAsync(eventId, CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Get, method);
+        Assert.Equal("/api/groups", uri!.AbsolutePath);
+        Assert.Equal($"?filter=equals(eventId,'{eventId}')&sort=sortOrder,name&page[size]=9999", Uri.UnescapeDataString(uri.Query));
+    }
+
+    [Fact]
+    public async Task ReturnTheGroupsInResponseOrder_WhenApiRespondsWithOk_ForListAsync()
+    {
+        var eventId = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var handler = StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new
+        {
+            data = new[]
+            {
+                new { type = "groups", id = first.ToString(), attributes = new { eventId, name = "Den 2", sortOrder = 0 } },
+                new { type = "groups", id = second.ToString(), attributes = new { eventId, name = "Den 1", sortOrder = 1 } }
+            }
+        });
+
+        (GroupReadOutcome outcome, IReadOnlyList<GroupDto> groups) =
+            await ApiClientTestFactory.CreateGroupClient(handler).ListAsync(eventId, CancellationToken.None);
+
+        Assert.Equal(GroupReadOutcome.Success, outcome);
+        Assert.Equal([first, second], groups.Select(group => group.Id));
+        Assert.Equal(["Den 2", "Den 1"], groups.Select(group => group.Name));
+        Assert.Equal([0, 1], groups.Select(group => group.SortOrder));
+        Assert.All(groups, group => Assert.Equal(eventId, group.EventId));
+    }
+
+    [Fact]
+    public async Task ReturnForbiddenAndNoGroups_WhenApiRespondsWithForbidden_ForListAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.Forbidden);
+
+        (GroupReadOutcome outcome, IReadOnlyList<GroupDto> groups) =
+            await ApiClientTestFactory.CreateGroupClient(handler).ListAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(GroupReadOutcome.Forbidden, outcome);
+        Assert.Empty(groups);
+    }
+
+    [Fact]
+    public async Task ThrowGroupDataUnavailableException_WhenApiRespondsWithAnUnexpectedStatus_ForListAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError);
+
+        await Assert.ThrowsAsync<GroupDataUnavailableException>(
+            () => ApiClientTestFactory.CreateGroupClient(handler).ListAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ThrowGroupDataUnavailableException_WhenApiIsUnreachable_ForListAsync()
+    {
+        var handler = StubHttpMessageHandler.ThrowingOn(() => new HttpRequestException("simulated Api outage"));
+
+        await Assert.ThrowsAsync<GroupDataUnavailableException>(
+            () => ApiClientTestFactory.CreateGroupClient(handler).ListAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task PostOnlyTheEventIdAndName_WhenCreating_ForCreateAsync()
     {
         var eventId = Guid.NewGuid();

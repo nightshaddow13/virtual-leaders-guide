@@ -24,6 +24,43 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
+    /// <summary>Lists every Group on the given Event, in the order they were added.</summary>
+    /// <param name="eventId">The Event whose Groups to list.</param>
+    /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
+    /// <returns>
+    /// The Groups ordered by <see cref="GroupDto.SortOrder"/>, then Name (which only matters when two concurrent
+    /// adds were given the same position), or an empty list on <see cref="GroupReadOutcome.Forbidden"/>.
+    /// </returns>
+    /// <remarks>
+    /// Asks for one page of 9999 because JsonApiDotNetCore otherwise returns only 10, as <c>ApiPlacementClient</c> does.
+    /// An Event has tens of Groups at most.
+    /// </remarks>
+    /// <exception cref="GroupDataUnavailableException">Api is unreachable or answered with an unexpected status.</exception>
+    public async Task<(GroupReadOutcome Outcome, IReadOnlyList<GroupDto> Groups)> ListAsync(
+        Guid eventId, CancellationToken cancellationToken)
+    {
+        string filter = Uri.EscapeDataString($"equals(eventId,'{eventId}')");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"/api/groups?filter={filter}&sort=sortOrder,name&page[size]=9999");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
+
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Forbidden:
+                return (GroupReadOutcome.Forbidden, []);
+            case HttpStatusCode.OK:
+                GroupCollectionDocument document =
+                    (await response.Content.ReadFromJsonAsync<GroupCollectionDocument>(JsonOptions, cancellationToken))!;
+                return (GroupReadOutcome.Success, [.. document.Data.Select(ToDto)]);
+            default:
+                throw new GroupDataUnavailableException(
+                    $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
+                    new HttpRequestException(response.ReasonPhrase));
+        }
+    }
+
     /// <summary>Creates a new Group at the end of the given Event's Groups.</summary>
     /// <param name="eventId">The Event this Group belongs to.</param>
     /// <param name="name">The Group's display Name.</param>
