@@ -12,8 +12,8 @@ using VirtualLeadersGuide.Api.Data;
 namespace VirtualLeadersGuide.Api.Data.Migrations;
 
 [DbContext(typeof(VirtualLeadersGuideDbContext))]
-[Migration("20261218033905_AddRoundRobinSchema")]
-partial class _20261218033905_AddRoundRobinSchema
+[Migration("20261218025804_AddRoundRobinSchema")]
+partial class _20261218025804_AddRoundRobinSchema
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

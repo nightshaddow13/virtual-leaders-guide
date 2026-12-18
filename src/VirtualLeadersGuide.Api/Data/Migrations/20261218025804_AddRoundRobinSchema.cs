@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace VirtualLeadersGuide.Api.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261218033905_AddRoundRobinSchema : Migration
+public partial class _20261218025804_AddRoundRobinSchema : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
