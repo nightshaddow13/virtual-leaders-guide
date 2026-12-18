@@ -63,7 +63,7 @@ public class InfoPageManagementScenarios : E2ETestBase
             await Expect(Page.GetByText(renamedTo)).ToBeVisibleAsync(
                 InteractiveVisible());
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = renamedTo });
+            ILocator row = Row(renamedTo);
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
             ILocator dialog = Page.Locator(".rz-dialog-content");
             await Expect(dialog).ToBeVisibleAsync(InteractiveVisible());
@@ -99,7 +99,7 @@ public class InfoPageManagementScenarios : E2ETestBase
             await Expect(Page).ToHaveURLAsync(
                 InfoPageListUrl(eventId), InteractiveUrl());
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = renamedTo });
+            ILocator row = Row(renamedTo);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
             ILocator dialog = Page.Locator(".rz-dialog-content");

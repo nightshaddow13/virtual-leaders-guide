@@ -39,6 +39,12 @@ missing. Doesn't apply to test-only, backend-only, or infra stories. Wireframes 
 two Claude artifacts, read via the `Artifact` tool (not `WebFetch` or `DesignSync`). See
 `docs/agents/wireframes.md`.
 
+### Pull requests
+
+Every PR that visibly changes the UI includes screenshots (both themes where relevant, before and after) in
+its description, captured while testing in Chrome and hosted on the `pr-screenshots` branch. Other PRs say
+"No visible change." PRs are opened through the story-planning skill's closing steps, not `/ship`. See `docs/agents/pull-requests.md`.
+
 ### Story planning
 
 Two-pass planning for a `P#-##` backlog ticket: resolve the issue, gather docs/wireframe/code, write a

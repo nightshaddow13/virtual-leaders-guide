@@ -231,8 +231,6 @@ public class InfoPagePlacementScenarios : E2ETestBase
             await Expect(Row(title)).ToHaveCountAsync(0, InteractiveCount());
         });
 
-    private ILocator Row(string title) => Page.Locator("tr", new PageLocatorOptions { HasText = title });
-
     private string ListUrl(Guid eventId) => new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/info-pages").ToString();
 
     private static string Unique(string label) => $"e2e-{label} {Guid.NewGuid():n}";
