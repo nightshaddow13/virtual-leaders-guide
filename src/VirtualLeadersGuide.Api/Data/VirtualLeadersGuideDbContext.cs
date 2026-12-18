@@ -87,6 +87,9 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     /// <summary>Every <see cref="InfoPagePlacement"/> row (P5-24, #208; ADR-0047).</summary>
     public DbSet<InfoPagePlacement> InfoPagePlacements => Set<InfoPagePlacement>();
 
+    /// <summary>Round Robins (P7-6, #150) - at most one per Tab/Sub Tab screen.</summary>
+    public DbSet<RoundRobin> RoundRobins => Set<RoundRobin>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -107,6 +110,7 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         builder.Entity<SubSection>(ConfigureSubSections);
         builder.Entity<ActivityPlacement>(ConfigureActivityPlacements);
         builder.Entity<InfoPagePlacement>(ConfigureInfoPagePlacements);
+        builder.Entity<RoundRobin>(ConfigureRoundRobins);
     }
 
     private static void ConfigureRoles(EntityTypeBuilder<Role> entity)
@@ -688,6 +692,55 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
             .IsUnique()
             .HasDatabaseName("IX_InfoPagePlacements_TabSubTab")
             .HasFilter("[SubTabId] IS NOT NULL");
+    }
+
+    /// <remarks>
+    /// Tab and Sub Tab foreign keys <c>Restrict</c> and there is no foreign key to <see cref="Event"/>, for the
+    /// same reasons as <see cref="ConfigureInfoPagePlacements"/> - a Round Robin keeps its Tier alive (ADR-0083),
+    /// so a Tier is never the row that vanishes first. The two filtered unique indexes backstop
+    /// <see cref="RoundRobinResourceDefinition"/>'s pre-check (ADR-0014): one Round Robin per screen, in two
+    /// indexes because a plain one treats every NULL Sub Tab as distinct. <see cref="RoundRobin.EndsAt"/> is
+    /// computed, never a column.
+    /// </remarks>
+    private static void ConfigureRoundRobins(EntityTypeBuilder<RoundRobin> entity)
+    {
+        entity.ToTable("RoundRobins", ConfigureRoundRobinCheckConstraints);
+
+        entity.Ignore(r => r.EndsAt);
+        entity.Property(r => r.TabId).IsRequired();
+        entity.Property(r => r.Name).HasMaxLength(RoundRobin.MaxNameLength);
+
+        entity.HasOne(r => r.Tab)
+            .WithMany()
+            .HasForeignKey(r => r.TabId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasOne(r => r.SubTab)
+            .WithMany()
+            .HasForeignKey(r => r.SubTabId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasIndex(r => r.EventId);
+        entity.HasIndex(r => r.TabId)
+            .IsUnique()
+            .HasDatabaseName("IX_RoundRobins_TabOnly")
+            .HasFilter("[SubTabId] IS NULL");
+        entity.HasIndex(r => new { r.TabId, r.SubTabId })
+            .IsUnique()
+            .HasDatabaseName("IX_RoundRobins_TabSubTab")
+            .HasFilter("[SubTabId] IS NOT NULL");
+    }
+
+    /// <remarks>All four in one call - a repeated <c>ToTable</c> clobbers earlier configuration (see <see cref="ConfigureEventCheckConstraints"/>). The ranges mirror <see cref="RoundRobin"/>'s constants.</remarks>
+    private static void ConfigureRoundRobinCheckConstraints(TableBuilder<RoundRobin> table)
+    {
+        table.HasCheckConstraint("CK_RoundRobins_Name_NotEmpty", "[Name] IS NULL OR TRIM([Name]) <> ''");
+        table.HasCheckConstraint("CK_RoundRobins_SessionCount_Range",
+            $"[SessionCount] BETWEEN {RoundRobin.MinSessionCount} AND {RoundRobin.MaxSessionCount}");
+        table.HasCheckConstraint("CK_RoundRobins_SessionMinutes_Range",
+            $"[SessionMinutes] BETWEEN {RoundRobin.MinSessionMinutes} AND {RoundRobin.MaxSessionMinutes}");
+        table.HasCheckConstraint("CK_RoundRobins_ChangeoverMinutes_Range",
+            $"[ChangeoverMinutes] BETWEEN {RoundRobin.MinChangeoverMinutes} AND {RoundRobin.MaxChangeoverMinutes}");
     }
 
     /// <remarks>

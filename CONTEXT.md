@@ -45,7 +45,8 @@ _Avoid_: ContentPage
 **Tier**:
 The general term for a Tab, Sub Tab, Section, or Sub Section — the four grouping levels a Placement can set.
 Not separately authored; all four share one lifecycle: created inline the moment a name is typed while
-placing an Activity or InfoPage, deleted the moment nothing places anything under them anymore, and never
+placing an Activity or InfoPage, deleted the moment nothing places anything under them anymore (a Tab or Sub Tab
+that owns a Round Robin is kept alive by it; a Section or Sub Section never is), and never
 renamable (typing a different name creates a different Tier, it doesn't rename the existing one).
 _Avoid_: Grouping, Category (both were informal working terms before this glossary entry existed)
 
@@ -53,12 +54,13 @@ _Avoid_: Grouping, Category (both were informal working terms before this glossa
 A required, top-level grouping an Activity or InfoPage is placed under — the navigation unit a visitor picks
 between (e.g. "Morning", "Afternoon"). Scoped to one Event. Not separately authored: created inline the
 moment someone types a new name while placing something, and deleted the moment nothing places anything
-under it — directly, or indirectly via a Sub Tab/Section/Sub Section that only exists under it — anymore.
+under it — directly, or indirectly via a Sub Tab/Section/Sub Section that only exists under it — anymore, unless
+it owns a Round Robin, which keeps it alive.
 _Avoid_: Category (an earlier three-tier draft of this model used Category for what is now Sub Tab)
 
 **Sub Tab**:
 An optional second-level navigation grouping, scoped to one Tab (e.g. "Round Robin" under "Morning"). Same
-lazy-create, auto-delete lifecycle as Tab. Independent of Section — a Placement may set a Sub Tab with no
+lazy-create, auto-delete lifecycle as Tab, including being kept alive by a Round Robin it owns. Independent of Section — a Placement may set a Sub Tab with no
 Section, or a Section with no Sub Tab; neither blocks the other.
 _Avoid_: Category (an earlier three-tier draft of this model used Category for this tier)
 
@@ -81,7 +83,8 @@ A timed rotation plan owned by exactly one Tab or Sub Tab, cycling an Event's Gr
 participating Sections (see Station) across a series of Sessions. Renders as a block atop that Tab/Sub Tab's
 existing Activities screen — not a distinct screen of its own (see Section's Placement-scoping and Tier). At
 most one Round Robin per Tab/Sub Tab path; an Event has as many Round Robins as it has such pages (e.g. one
-for morning, another for afternoon).
+for morning, another for afternoon). Keeps its Tab or Sub Tab alive even with no Activities under it, and makes
+that screen an Activities screen, so an InfoPage can't be placed there and a screen holding an InfoPage can't get one.
 _Avoid_: Rotation (informal shorthand for the grid's contents, not the plan itself), Schedule (reserved for
 the Event-wide concept a later phase owns — see the roadmap gap issue, #45)
 

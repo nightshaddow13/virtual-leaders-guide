@@ -16,7 +16,7 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217020409_AddGroupSchema";
+    public override string LastMigrationId => "20261218033905_AddRoundRobinSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -590,6 +590,65 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobin", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("ChangeoverMinutes")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("SessionCount")
+                    .HasColumnType("int");
+
+                b.Property<int>("SessionMinutes")
+                    .HasColumnType("int");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("SubTabId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("TabId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId");
+
+                b.HasIndex("SubTabId");
+
+                b.HasIndex("TabId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_RoundRobins_TabOnly")
+                    .HasFilter("[SubTabId] IS NULL");
+
+                b.HasIndex("TabId", "SubTabId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_RoundRobins_TabSubTab")
+                    .HasFilter("[SubTabId] IS NOT NULL");
+
+                b.ToTable("RoundRobins", t =>
+                    {
+                        t.HasCheckConstraint("CK_RoundRobins_ChangeoverMinutes_Range", "[ChangeoverMinutes] BETWEEN 0 AND 60");
+
+                        t.HasCheckConstraint("CK_RoundRobins_Name_NotEmpty", "[Name] IS NULL OR TRIM([Name]) <> ''");
+
+                        t.HasCheckConstraint("CK_RoundRobins_SessionCount_Range", "[SessionCount] BETWEEN 1 AND 6");
+
+                        t.HasCheckConstraint("CK_RoundRobins_SessionMinutes_Range", "[SessionMinutes] BETWEEN 5 AND 240");
+                    });
+            });
+
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.Section", b =>
             {
                 b.Property<Guid>("Id")
@@ -953,6 +1012,24 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Event");
 
                 b.Navigation("PageType");
+            });
+
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobin", b =>
+            {
+                b.HasOne("VirtualLeadersGuide.Api.Data.SubTab", "SubTab")
+                    .WithMany()
+                    .HasForeignKey("SubTabId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("VirtualLeadersGuide.Api.Data.Tab", "Tab")
+                    .WithMany()
+                    .HasForeignKey("TabId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("SubTab");
+
+                b.Navigation("Tab");
             });
 
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.Section", b =>

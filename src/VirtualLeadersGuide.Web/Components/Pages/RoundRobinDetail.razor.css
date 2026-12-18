@@ -1,0 +1,15 @@
+/* The minimal Round Robin page's Session list (P7-6, #150; wireframe 7d's header; ADR-0040). */
+
+.rrd-sessions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+
+    .rrd-sessions strong {
+        margin-inline-end: 0.35rem;
+    }

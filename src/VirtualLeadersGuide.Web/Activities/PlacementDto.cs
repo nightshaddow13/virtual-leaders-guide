@@ -1,4 +1,5 @@
 using VirtualLeadersGuide.Web.InfoPages;
+using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Activities;
 
@@ -114,6 +115,9 @@ public sealed class PlacementTreeDto
 
     /// <summary>Every InfoPage Placement on the Event (P5-24, #208) - they keep Tabs and Sub Tabs alive too.</summary>
     public IReadOnlyList<InfoPagePlacementDto> InfoPagePlacements { get; init; } = [];
+
+    /// <summary>Every Round Robin on the Event (P7-6, #150) - each keeps its Tab or Sub Tab alive and makes that screen an Activities screen (ADR-0083).</summary>
+    public IReadOnlyList<RoundRobinDto> RoundRobins { get; init; } = [];
 
     /// <summary>Each Activity's Placements as name paths, in display order - the Activities list's "Placed under" chips (wireframe turn 1a).</summary>
     /// <returns>A lookup by Activity id; an Activity with no Placement has no entry.</returns>

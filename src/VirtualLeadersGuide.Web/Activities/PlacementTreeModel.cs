@@ -454,19 +454,21 @@ public sealed class PlacementTreeModel
             server.Sections.Select(t => (t.Id, t.Name))),
         new(TierKind.SubTab, p => p.SubTabId,
             id => server.Sections.Any(s => s.ParentSubTabId == id && !reaped.Contains(s.Id))
-                || server.InfoPagePlacements.Any(p => p.SubTabId == id && !removingIds.Contains(p.Id)),
+                || server.InfoPagePlacements.Any(p => p.SubTabId == id && !removingIds.Contains(p.Id))
+                || server.RoundRobins.Any(r => r.SubTabId == id),
             server.SubTabs.Select(t => (t.Id, t.Name))),
         new(TierKind.Tab, p => p.TabId,
             id => server.SubTabs.Any(s => s.TabId == id && !reaped.Contains(s.Id))
                 || server.Sections.Any(s => s.ParentTabId == id && !reaped.Contains(s.Id))
-                || server.InfoPagePlacements.Any(p => p.TabId == id && !removingIds.Contains(p.Id)),
+                || server.InfoPagePlacements.Any(p => p.TabId == id && !removingIds.Contains(p.Id))
+                || server.RoundRobins.Any(r => r.TabId == id && r.SubTabId is null),
             server.Tabs.Select(t => (t.Id, t.Name)))
     ];
 
     /// <summary>
     /// The ids of every Tier left unreferenced once <paramref name="removing"/> is gone - the same rules as
     /// Api's <c>TierReaper</c>, decided bottom-up so a Tier whose only remaining children are themselves
-    /// reaped is reaped too. A Tier survives while any other Placement (Activity or InfoPage) names it or any child Tier that isn't
+    /// reaped is reaped too. A Tier survives while any other Placement (Activity or InfoPage) names it, a Round Robin owns exactly that screen (ADR-0083), or any child Tier that isn't
     /// itself reaped hangs under it. The Web and Api copies can't share code across the project boundary:
     /// change one, change the other, and keep their paired test cases (<c>PlacementTreeModelShould</c> /
     /// <c>PlacementsResourceShould</c> / <c>ActivitiesResourceShould</c> /

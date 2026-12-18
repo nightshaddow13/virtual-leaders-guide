@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using VirtualLeadersGuide.Web.Activities;
+using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
@@ -32,6 +33,11 @@ public class ApiPlacementClientShould
                 eventId, activityId, tabId, subTabId, sectionId, subSectionId, sortOrder = 4
             })),
             "/api/infoPagePlacements" => Collection(Resource("infoPagePlacements", subTabId, new { eventId, infoPageId = activityId, tabId })),
+            "/api/roundRobins" => Collection(Resource("roundRobins", placementId, new
+            {
+                eventId, tabId, subTabId, name = "Saturday", startsAt = new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero),
+                sessionMinutes = 40, changeoverMinutes = 5, sessionCount = 4
+            })),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
         });
         ApiPlacementClient client = CreateClient(handler);
@@ -51,6 +57,10 @@ public class ApiPlacementClientShould
         Assert.Equal(subSectionId, placement.SubSectionId);
         Assert.Equal(4, placement.SortOrder);
         Assert.Equal(activityId, Assert.Single(tree.InfoPagePlacements).InfoPageId);
+        RoundRobinDto roundRobin = Assert.Single(tree.RoundRobins);
+        Assert.Equal((tabId, subTabId, "Saturday"), (roundRobin.TabId, roundRobin.SubTabId, roundRobin.Name));
+        Assert.Equal(new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero), roundRobin.StartsAt);
+        Assert.Equal((40, 5, 4), (roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount));
     }
 
     [Fact]
@@ -71,7 +81,7 @@ public class ApiPlacementClientShould
 
         await client.GetTreeForEventAsync(eventId, CancellationToken.None);
 
-        Assert.Equal(6, requests.Count);
+        Assert.Equal(7, requests.Count);
         Assert.All(requests, uri =>
         {
             string decoded = Uri.UnescapeDataString(uri.Query);

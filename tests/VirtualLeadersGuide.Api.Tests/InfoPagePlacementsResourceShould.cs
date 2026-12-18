@@ -108,6 +108,46 @@ public class InfoPagePlacementsResourceShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RejectWithSlotHasActivities_WhenOnlyARoundRobinOwnsThatScreen_ForPost()
+    {
+        Tab tab = await _factory.CreateTabAsync(_event.Id, "Saturday");
+        await _factory.CreateRoundRobinAsync(_event.Id, tab.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PlaceAsync(client, _page.Id, new { tabName = "Saturday" });
+
+        await AssertConflictAsync(response, PlacementErrors.SlotHasActivities);
+    }
+
+    [Fact]
+    public async Task Succeed_WhenARoundRobinOwnsOnlyTheBareTabAndTheInfoPageGoesOnASubTab_ForPost()
+    {
+        Tab tab = await _factory.CreateTabAsync(_event.Id, "Saturday");
+        await _factory.CreateRoundRobinAsync(_event.Id, tab.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PlaceAsync(client, _page.Id, new { tabName = "Saturday", subTabName = "Notes" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectWithSlotHasActivitiesAndKeepThePlacement_WhenMovingOntoARoundRobinScreen_ForPatch()
+    {
+        Tab tab = await _factory.CreateTabAsync(_event.Id, "Logistics");
+        InfoPagePlacement placement = await _factory.CreateInfoPagePlacementAsync(_event.Id, _page.Id, tab.Id);
+        Tab saturday = await _factory.CreateTabAsync(_event.Id, "Saturday");
+        await _factory.CreateRoundRobinAsync(_event.Id, saturday.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(
+            client, HttpMethod.Patch, $"{Path}/{placement.Id}", MoveBody(placement.Id, new { tabName = "Saturday" }));
+
+        await AssertConflictAsync(response, PlacementErrors.SlotHasActivities);
+        await WithDbAsync(async db => Assert.Equal(tab.Id, (await db.InfoPagePlacements.AsNoTracking().SingleAsync()).TabId));
+    }
+
+    [Fact]
     public async Task RejectWithSlotHasActivities_WhenActivitiesAreOnThatScreen_ForPost()
     {
         Activity activity = await _factory.CreateActivityAsync(_event.Id);

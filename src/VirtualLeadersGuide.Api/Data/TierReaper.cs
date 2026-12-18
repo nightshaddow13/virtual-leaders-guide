@@ -11,7 +11,8 @@ namespace VirtualLeadersGuide.Api.Data;
 /// <remarks>
 /// <para>
 /// A Tier is referenced by any surviving Placement that names it - <see cref="ActivityPlacement"/> or
-/// <see cref="InfoPagePlacement"/> (P5-24, #208) - or by any surviving child Tier: a Section survives through a
+/// <see cref="InfoPagePlacement"/> (P5-24, #208) - by a <see cref="RoundRobin"/> that owns exactly that screen
+/// (P7-6, #150; ADR-0083 keeps a Tab or Sub Tab alive with nothing placed under it), or by any surviving child Tier: a Section survives through a
 /// Sub Section that still has a Placement, a Sub Tab through a Sub Tab-parented Section, and a Tab through a Sub
 /// Tab or a Tab-parented Section. Levels are decided bottom-up, so a Tier whose only remaining children are
 /// themselves being reaped is reaped too.
@@ -101,6 +102,10 @@ public sealed class TierReaper(VirtualLeadersGuideDbContext dbContext)
             survivingInfoPages.Where(p => p.SubTabId != null && ids.Contains(p.SubTabId.Value)).Select(p => p.SubTabId!.Value);
         IQueryable<Guid> InfoPagesAtTab(Guid[] ids) =>
             survivingInfoPages.Where(p => p.TabId != null && ids.Contains(p.TabId.Value)).Select(p => p.TabId!.Value);
+        IQueryable<Guid> RoundRobinsAtSubTab(Guid[] ids) =>
+            dbContext.RoundRobins.AsNoTracking().Where(r => r.SubTabId != null && ids.Contains(r.SubTabId.Value)).Select(r => r.SubTabId!.Value);
+        IQueryable<Guid> RoundRobinsAtTab(Guid[] ids) =>
+            dbContext.RoundRobins.AsNoTracking().Where(r => r.SubTabId == null && ids.Contains(r.TabId!.Value)).Select(r => r.TabId!.Value);
 
         Guid[] subSections = await ReapLevelAsync(dbContext.SubSections, CandidatesOf(p => p.SubSectionId), cancellationToken,
             PlacementsAtSubSection);
@@ -114,7 +119,7 @@ public sealed class TierReaper(VirtualLeadersGuideDbContext dbContext)
             .Where(s => s.ParentSubTabId != null && ids.Contains(s.ParentSubTabId.Value) && !sections.Contains(s.Id))
             .Select(s => s.ParentSubTabId!.Value);
         Guid[] subTabs = await ReapLevelAsync(dbContext.SubTabs, CandidatesOf(p => p.SubTabId), cancellationToken,
-            PlacementsAtSubTab, InfoPagesAtSubTab, SubTabsWithSurvivingSections);
+            PlacementsAtSubTab, InfoPagesAtSubTab, RoundRobinsAtSubTab, SubTabsWithSurvivingSections);
 
         IQueryable<Guid> TabsWithSurvivingSubTabs(Guid[] ids) => dbContext.SubTabs.AsNoTracking()
             .Where(s => ids.Contains(s.TabId) && !subTabs.Contains(s.Id)).Select(s => s.TabId);
@@ -122,7 +127,7 @@ public sealed class TierReaper(VirtualLeadersGuideDbContext dbContext)
             .Where(s => s.ParentTabId != null && ids.Contains(s.ParentTabId.Value) && !sections.Contains(s.Id))
             .Select(s => s.ParentTabId!.Value);
         await ReapLevelAsync(dbContext.Tabs, CandidatesOf(p => p.TabId), cancellationToken,
-            PlacementsAtTab, InfoPagesAtTab, TabsWithSurvivingSubTabs, TabsWithSurvivingSections);
+            PlacementsAtTab, InfoPagesAtTab, RoundRobinsAtTab, TabsWithSurvivingSubTabs, TabsWithSurvivingSections);
     }
 
     /// <summary>

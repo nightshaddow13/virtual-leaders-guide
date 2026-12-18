@@ -17,4 +17,7 @@ internal static class PlacementErrorCodes
 
     /// <summary>The InfoPage already has its one Placement.</summary>
     public const string InfoPageAlreadyPlaced = "infopage-already-placed";
+
+    /// <summary>A Round Robin was created on a screen that already has one (P7-6, #150).</summary>
+    public const string RoundRobinExists = "round-robin-exists";
 }

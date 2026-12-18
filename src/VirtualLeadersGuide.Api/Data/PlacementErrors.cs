@@ -25,6 +25,9 @@ public static class PlacementErrors
     /// <summary>The InfoPage already has its one Placement.</summary>
     public const string InfoPageAlreadyPlaced = "infopage-already-placed";
 
+    /// <summary>The screen already has its one Round Robin (P7-6, #150).</summary>
+    public const string RoundRobinExists = "round-robin-exists";
+
     /// <summary>A 409 with one of this type's codes.</summary>
     /// <param name="code">The stable error code.</param>
     /// <param name="detail">Human-readable explanation.</param>

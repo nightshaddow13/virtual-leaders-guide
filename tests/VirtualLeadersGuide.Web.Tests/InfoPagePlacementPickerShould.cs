@@ -1,5 +1,6 @@
 using VirtualLeadersGuide.Web.Activities;
 using VirtualLeadersGuide.Web.InfoPages;
+using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
@@ -57,5 +58,32 @@ public class InfoPagePlacementPickerShould
     public void SayWhatFillsTheScreen_WhenAskedAboutAnExactPath_ForAnnotate(string tab, string? subTab, string expected)
     {
         Assert.Equal(expected, Picker().Annotate(tab, subTab));
+    }
+
+    [Theory]
+    [InlineData(false, "has a Round Robin")]
+    [InlineData(true, "")]
+    public void SayARoundRobinOwnsTheExactScreen_ForAnnotate(bool askAboutTheSubTab, string expected)
+    {
+        Guid tab = Guid.NewGuid();
+        Guid subTab = Guid.NewGuid();
+        var picker = new InfoPagePlacementPicker(
+            new PlacementTreeDto
+            {
+                Tabs = [new TabDto { Id = tab, Name = "Saturday", SortOrder = 0 }],
+                SubTabs = [new SubTabDto { Id = subTab, TabId = tab, Name = "Notes", SortOrder = 0 }],
+                RoundRobins =
+                [
+                    new RoundRobinDto
+                    {
+                        Id = Guid.NewGuid(), TabId = tab, StartsAt = DateTimeOffset.UnixEpoch,
+                        SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
+                    }
+                ]
+            },
+            ThisPage,
+            new Dictionary<Guid, string>());
+
+        Assert.Equal(expected, picker.Annotate("Saturday", askAboutTheSubTab ? "Notes" : null));
     }
 }

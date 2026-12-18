@@ -102,6 +102,17 @@ public class ActivityListShould : BunitContext
     }
 
     [Fact]
+    public void GoToTheScreensPage_WhenTheScreensButtonIsClicked_ForLoadDataAsync()
+    {
+        Guid eventId = Guid.NewGuid();
+        IRenderedComponent<ActivityList> cut = RenderWithOneActivity("director-1", "Director", eventId);
+
+        cut.FindAll("button").Single(button => button.TextContent.Contains("Screens", StringComparison.Ordinal)).Click();
+
+        Assert.EndsWith($"dashboard/events/{eventId}/screens", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RenderNoEditIcon_WhenAnActivityIsListed_ForLoadDataAsync()
     {
         IRenderedComponent<ActivityList> cut = RenderWithOneActivity("admin-1", "Admin", Guid.NewGuid());

@@ -450,6 +450,35 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// Creates and persists a new <see cref="RoundRobin"/> on an already-resolved screen (P7-6, #150), bypassing
+    /// <see cref="RoundRobinResourceDefinition"/> entirely - so it can be seeded onto an Event with no dates, or
+    /// with values the resource would refuse.
+    /// </summary>
+    /// <param name="eventId">The Event to scope the Round Robin to.</param>
+    /// <param name="tabId">The owning Tab.</param>
+    /// <param name="subTabId">The owning Sub Tab, if any.</param>
+    /// <param name="startsAt">Session 1's start. Omit for a fixed morning in 2026.</param>
+    /// <param name="sessionMinutes">Each Session's length.</param>
+    /// <param name="changeoverMinutes">The gap between Sessions.</param>
+    /// <param name="sessionCount">How many Sessions.</param>
+    /// <param name="name">The heading, or <see langword="null"/>.</param>
+    /// <returns>The newly persisted Round Robin.</returns>
+    public async Task<RoundRobin> CreateRoundRobinAsync(
+        Guid eventId, Guid tabId, Guid? subTabId = null, DateTimeOffset? startsAt = null, int sessionMinutes = 40,
+        int changeoverMinutes = 5, int sessionCount = 4, string? name = null)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        RoundRobin roundRobin = RoundRobin.Create(
+            eventId, tabId, subTabId, startsAt ?? new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero),
+            sessionMinutes, changeoverMinutes, sessionCount, name);
+
+        dbContext.RoundRobins.Add(roundRobin);
+        await dbContext.SaveChangesAsync();
+        return roundRobin;
+    }
+
+    /// <summary>
     /// A pre-formatted platform-wide <c>Admin</c> role claim (see <see cref="RoleClaimValue.Format"/>), ready
     /// to pass to <see cref="CreateUserClient"/> - for tests (P2-7, #16) exercising Admin-only access to
     /// <c>/api/events</c> without hand-building a <see cref="RoleGrantDto"/>.

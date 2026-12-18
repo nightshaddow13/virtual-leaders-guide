@@ -15,6 +15,7 @@ using VirtualLeadersGuide.Web.Identity;
 using VirtualLeadersGuide.Web.InfoPages;
 using VirtualLeadersGuide.Web.Markdown;
 using VirtualLeadersGuide.Web.PublicGuide;
+using VirtualLeadersGuide.Web.RoundRobins;
 using VirtualLeadersGuide.Web.Time;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -73,6 +74,7 @@ builder.Services.AddScoped<ApiActivityClient>();
 builder.Services.AddScoped<VirtualLeadersGuide.Web.Groups.ApiGroupClient>();
 builder.Services.AddScoped<ApiPlacementClient>();
 builder.Services.AddScoped<ApiInfoPagePlacementClient>();
+builder.Services.AddScoped<ApiRoundRobinClient>();
 builder.Services.AddScoped<ApiFacilityClient>();
 builder.Services.AddScoped<ApiFacilityTypeClient>();
 builder.Services.AddSingleton<MarkdownRenderer>();

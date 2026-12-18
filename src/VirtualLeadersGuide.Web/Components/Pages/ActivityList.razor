@@ -39,7 +39,10 @@
                 <h1>Activities</h1>
                 <RadzenText TextStyle="TextStyle.Caption">@totalCount activities · @placementCount placements</RadzenText>
             </div>
-            <RadzenButton Text="+ New activity" Click="@(() => NavigationManager.NavigateTo($"dashboard/events/{EventId}/activities/new"))" />
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                <RadzenButton Text="Screens" Icon="view_agenda" ButtonStyle="ButtonStyle.Light" Click="@(() => NavigationManager.NavigateTo($"dashboard/events/{EventId}/screens"))" />
+                <RadzenButton Text="+ New activity" Click="@(() => NavigationManager.NavigateTo($"dashboard/events/{EventId}/activities/new"))" />
+            </RadzenStack>
         </RadzenStack>
 
         <RadzenDataGrid @ref="grid" TItem="ActivityDto" Data="@activities" Count="@totalCount" LoadData="@LoadDataAsync"

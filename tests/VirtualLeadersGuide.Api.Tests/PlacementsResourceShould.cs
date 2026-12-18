@@ -823,6 +823,74 @@ public class PlacementsResourceShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KeepTheSubTabAndItsTab_WhenARoundRobinOwnsTheSubTab_ForDelete()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Activity activity = await _factory.CreateActivityAsync(@event.Id);
+        Tab keptTab = await _factory.CreateTabAsync(@event.Id);
+        Tab tab = await _factory.CreateTabAsync(@event.Id);
+        SubTab subTab = await _factory.CreateSubTabAsync(@event.Id, tab.Id);
+        Section section = await _factory.CreateSectionUnderSubTabAsync(@event.Id, subTab.Id);
+        await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, keptTab.Id);
+        ActivityPlacement removed = await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, tab.Id, subTab.Id, section.Id);
+        await _factory.CreateRoundRobinAsync(@event.Id, tab.Id, subTab.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/placements/{removed.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Assert.True(await db.SubTabs.AnyAsync(s => s.Id == subTab.Id));
+        Assert.True(await db.Tabs.AnyAsync(t => t.Id == tab.Id));
+        Assert.False(await db.Sections.AnyAsync(s => s.Id == section.Id));
+    }
+
+    [Fact]
+    public async Task KeepTheBareTabButReapItsSubTab_WhenARoundRobinOwnsOnlyTheBareTab_ForDelete()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Activity activity = await _factory.CreateActivityAsync(@event.Id);
+        Tab keptTab = await _factory.CreateTabAsync(@event.Id);
+        Tab tab = await _factory.CreateTabAsync(@event.Id);
+        SubTab subTab = await _factory.CreateSubTabAsync(@event.Id, tab.Id);
+        await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, keptTab.Id);
+        ActivityPlacement removed = await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, tab.Id, subTab.Id);
+        await _factory.CreateRoundRobinAsync(@event.Id, tab.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/placements/{removed.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Assert.True(await db.Tabs.AnyAsync(t => t.Id == tab.Id));
+        Assert.False(await db.SubTabs.AnyAsync(s => s.Id == subTab.Id));
+    }
+
+    [Fact]
+    public async Task KeepTheBareTabAndTheSubTab_WhenARoundRobinOwnsTheSubTabAndTheBareTabsOnlyPlacementGoes_ForDelete()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Activity activity = await _factory.CreateActivityAsync(@event.Id);
+        Tab keptTab = await _factory.CreateTabAsync(@event.Id);
+        Tab tab = await _factory.CreateTabAsync(@event.Id);
+        SubTab ownedSubTab = await _factory.CreateSubTabAsync(@event.Id, tab.Id);
+        await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, keptTab.Id);
+        ActivityPlacement removed = await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, tab.Id);
+        await _factory.CreateRoundRobinAsync(@event.Id, tab.Id, ownedSubTab.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/placements/{removed.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Assert.True(await db.Tabs.AnyAsync(t => t.Id == tab.Id));
+        Assert.True(await db.SubTabs.AnyAsync(s => s.Id == ownedSubTab.Id));
+    }
+
+    [Fact]
     public async Task KeepTheTab_WhenAnInfoPageStillFillsOneOfItsSubTabs_ForDelete()
     {
         Event @event = await _factory.CreateEventAsync();

@@ -66,6 +66,11 @@ public sealed class InfoPagePlacementPicker(
             return "shows Activities";
         }
 
+        if (tree.RoundRobins.Any(r => r.TabId == tab.Id && r.SubTabId == subTab?.Id))
+        {
+            return "has a Round Robin";
+        }
+
         InfoPagePlacementDto? other = tree.InfoPagePlacements.FirstOrDefault(
             p => p.InfoPageId != infoPageId && p.TabId == tab.Id && p.SubTabId == subTab?.Id);
         return other is null ? "" : $"shows {infoPageTitles.GetValueOrDefault(other.InfoPageId, "another Info page")}";

@@ -8,6 +8,7 @@ using VirtualLeadersGuide.Web.Events;
 using VirtualLeadersGuide.Web.Facilities;
 using VirtualLeadersGuide.Web.Identity;
 using VirtualLeadersGuide.Web.InfoPages;
+using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
@@ -44,6 +45,9 @@ internal static class ApiClientTestFactory
     /// <param name="apiHandler">Stands in for Api.</param>
     /// <returns>The client under test.</returns>
     public static ApiInfoPagePlacementClient CreateInfoPagePlacementClient(HttpMessageHandler apiHandler) =>
+        new(CreateInternalApiClient(apiHandler));
+
+    public static ApiRoundRobinClient CreateRoundRobinClient(HttpMessageHandler apiHandler) =>
         new(CreateInternalApiClient(apiHandler));
 
     public static ApiFacilityClient CreateFacilityClient(HttpMessageHandler apiHandler) =>
