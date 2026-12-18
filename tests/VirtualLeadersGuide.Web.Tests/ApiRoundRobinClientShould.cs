@@ -184,4 +184,131 @@ public class ApiRoundRobinClientShould
 
         await Assert.ThrowsAsync<RoundRobinDataUnavailableException>(() => client.GetAsync(Guid.NewGuid(), CancellationToken.None));
     }
+
+    private static Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<FormError> Errors)> Update(
+        ApiRoundRobinClient client, Guid id, string? name = null) =>
+        client.UpdateAsync(id, name, Nine.AddHours(1), 30, 10, 3, CancellationToken.None);
+
+    private static object Stored(Guid id, Guid tabId, string? name = "Saturday") =>
+        Resource(id, new { eventId = Guid.NewGuid(), tabId, name, startsAt = Nine.AddHours(1), sessionMinutes = 30, changeoverMinutes = 10, sessionCount = 3 });
+
+    [Fact]
+    public async Task PatchTheTimingAndNameButNeverTheScreen_ForUpdateAsync()
+    {
+        Guid id = Guid.NewGuid(), tabId = Guid.NewGuid();
+        string? sentBody = null;
+        string? sentMethod = null;
+        string? sentPath = null;
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            sentBody = request.Content!.ReadAsStringAsync().Result;
+            sentMethod = request.Method.Method;
+            sentPath = request.RequestUri!.AbsolutePath;
+            return JsonApiResponse(HttpStatusCode.OK, new { data = Stored(id, tabId) });
+        });
+
+        (RoundRobinWriteOutcome outcome, RoundRobinDto? saved, _) = await Update(CreateClient(handler), id, "  Saturday ");
+
+        Assert.Equal(RoundRobinWriteOutcome.Success, outcome);
+        Assert.Equal(("PATCH", $"/api/roundRobins/{id}"), (sentMethod, sentPath));
+        using JsonDocument body = JsonDocument.Parse(sentBody!);
+        JsonElement data = body.RootElement.GetProperty("data");
+        Assert.Equal(("roundRobins", id.ToString()), (data.GetProperty("type").GetString(), data.GetProperty("id").GetString()));
+        JsonElement attributes = data.GetProperty("attributes");
+        Assert.Equal("Saturday", attributes.GetProperty("name").GetString());
+        Assert.Equal(Nine.AddHours(1), attributes.GetProperty("startsAt").GetDateTimeOffset());
+        Assert.Equal((30, 10, 3), (attributes.GetProperty("sessionMinutes").GetInt32(), attributes.GetProperty("changeoverMinutes").GetInt32(), attributes.GetProperty("sessionCount").GetInt32()));
+        Assert.False(attributes.TryGetProperty("tabId", out _));
+        Assert.False(attributes.TryGetProperty("subTabId", out _));
+        Assert.False(attributes.TryGetProperty("eventId", out _));
+        Assert.Equal((id, 3), (saved!.Id, saved.SessionCount));
+    }
+
+    [Fact]
+    public async Task SendAnEmptyName_WhenTheNameIsBlank_ForUpdateAsync()
+    {
+        string? sentBody = null;
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            sentBody = request.Content!.ReadAsStringAsync().Result;
+            return JsonApiResponse(HttpStatusCode.OK, new { data = Stored(Guid.NewGuid(), Guid.NewGuid(), name: null) });
+        });
+
+        await Update(CreateClient(handler), Guid.NewGuid(), "   ");
+
+        using JsonDocument body = JsonDocument.Parse(sentBody!);
+        Assert.Equal("", body.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task ReadTheStoredRoundRobinBack_WhenApiAnswersNoContent_ForUpdateAsync()
+    {
+        Guid id = Guid.NewGuid(), tabId = Guid.NewGuid();
+        var methods = new List<string>();
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            methods.Add(request.Method.Method);
+            return request.Method == HttpMethod.Patch
+                ? new HttpResponseMessage(HttpStatusCode.NoContent)
+                : JsonApiResponse(HttpStatusCode.OK, new { data = Stored(id, tabId) });
+        });
+
+        (RoundRobinWriteOutcome outcome, RoundRobinDto? saved, _) = await Update(CreateClient(handler), id);
+
+        Assert.Equal(RoundRobinWriteOutcome.Success, outcome);
+        Assert.Equal(["PATCH", "GET"], methods);
+        Assert.Equal((id, tabId, 3), (saved!.Id, saved.TabId, saved.SessionCount));
+    }
+
+    [Fact]
+    public async Task ReturnNotFound_WhenTheRoundRobinIsGoneByTheTimeItIsReadBack_ForUpdateAsync()
+    {
+        var handler = new StubHttpMessageHandler(request => request.Method == HttpMethod.Patch
+            ? new HttpResponseMessage(HttpStatusCode.NoContent)
+            : new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        (RoundRobinWriteOutcome outcome, RoundRobinDto? saved, _) = await Update(CreateClient(handler), Guid.NewGuid());
+
+        Assert.Equal(RoundRobinWriteOutcome.NotFound, outcome);
+        Assert.Null(saved);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, RoundRobinWriteOutcome.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound, RoundRobinWriteOutcome.NotFound)]
+    public async Task MapTheStatus_ForUpdateAsync(HttpStatusCode status, RoundRobinWriteOutcome expected)
+    {
+        (RoundRobinWriteOutcome outcome, RoundRobinDto? saved, IReadOnlyList<FormError> errors) =
+            await Update(CreateClient(StubHttpMessageHandler.RespondingWith(status)), Guid.NewGuid());
+
+        Assert.Equal(expected, outcome);
+        Assert.Null(saved);
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public async Task ReturnInvalidWithTheApisMessagePerField_WhenApiRefusesAValue_ForUpdateAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.UnprocessableEntity, new
+        {
+            errors = new object[]
+            {
+                new { status = "422", title = "Runs past the Event.", detail = "3 sessions would end after the Event ends.", source = new { pointer = "/data/attributes/startsAt" } }
+            }
+        });
+
+        (RoundRobinWriteOutcome outcome, RoundRobinDto? saved, IReadOnlyList<FormError> errors) = await Update(CreateClient(handler), Guid.NewGuid());
+
+        Assert.Equal(RoundRobinWriteOutcome.Invalid, outcome);
+        Assert.Null(saved);
+        Assert.Equal(new FormError("startsAt", "3 sessions would end after the Event ends."), Assert.Single(errors));
+    }
+
+    [Fact]
+    public async Task ThrowRoundRobinDataUnavailableException_WhenApiFails_ForUpdateAsync()
+    {
+        ApiRoundRobinClient client = CreateClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError));
+
+        await Assert.ThrowsAsync<RoundRobinDataUnavailableException>(() => Update(client, Guid.NewGuid()));
+    }
 }

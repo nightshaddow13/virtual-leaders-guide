@@ -67,6 +67,34 @@ public static class SessionSchedule
         return $"{sessions} · {roundRobin.SessionMinutes} MIN + {roundRobin.ChangeoverMinutes} MIN CHANGEOVER · {span}";
     }
 
+    /// <summary>
+    /// What the edit dialog warns when the Session count is lowered, e.g.
+    /// <c>Going from 4 sessions to 3 removes Session 4 (11:15) from the rotation.</c>
+    /// </summary>
+    /// <param name="saved">The Round Robin as stored - the removed Sessions' times come from its timing, not the edited one.</param>
+    /// <param name="newCount">The Session count now in the form.</param>
+    /// <param name="zone">The viewer's timezone.</param>
+    /// <returns>The warning, or <see langword="null"/> when the count isn't lower than the stored one.</returns>
+    public static string? ReductionWarning(RoundRobinDto saved, int newCount, TimeZoneInfo zone)
+    {
+        int kept = Math.Max(newCount, 0);
+        if (kept >= saved.SessionCount)
+        {
+            return null;
+        }
+
+        IReadOnlyList<SessionSlot> slots = Slots(saved.StartsAt, saved.SessionMinutes, saved.ChangeoverMinutes, saved.SessionCount);
+        string firstRemovedStart = Clock(slots[kept].Start, zone, withMeridiem: false);
+        string removed = saved.SessionCount - kept == 1
+            ? $"Session {kept + 1} ({firstRemovedStart})"
+            : $"Sessions {kept + 1}–{saved.SessionCount} (from {firstRemovedStart})";
+
+        string target = kept == 1 ? "1 session" : kept.ToString(CultureInfo.InvariantCulture);
+        return $"Going from {Sessions(saved.SessionCount)} to {target} removes {removed} from the rotation.";
+    }
+
+    private static string Sessions(int count) => count == 1 ? "1 session" : $"{count} sessions";
+
     /// <summary>A whole instant as the viewer reads it, e.g. <c>Jun 14, 2:00 PM</c>.</summary>
     /// <param name="instant">The instant.</param>
     /// <param name="zone">The viewer's timezone.</param>

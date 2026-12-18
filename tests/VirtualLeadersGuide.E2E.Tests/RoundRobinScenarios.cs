@@ -28,8 +28,8 @@ public class RoundRobinScenarios : E2ETestBase
             await Expect(Row(tab)).ToContainTextAsync("1 Activity", InteractiveContainText());
             await OpenCreateDialogAsync(tab);
             await Expect(Page.Locator("#RoundRobinStartsAt")).ToHaveValueAsync("2028-06-13T09:00", InteractiveValue());
-            await Expect(Page.Locator(".crr-slots li")).ToHaveCountAsync(4, InteractiveCount());
-            await Expect(Page.Locator(".crr-slots li").First).ToContainTextAsync("9:00–9:40", InteractiveContainText());
+            await Expect(Page.Locator(".rrt-slots li")).ToHaveCountAsync(4, InteractiveCount());
+            await Expect(Page.Locator(".rrt-slots li").First).ToContainTextAsync("9:00–9:40", InteractiveContainText());
             await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create Round Robin" }).ClickAsync();
 
             await Expect(Page).ToHaveURLAsync(new Regex($"/dashboard/events/{eventId}/round-robins/[0-9a-f-]{{36}}$"), InteractiveUrl());
@@ -117,7 +117,7 @@ public class RoundRobinScenarios : E2ETestBase
             await Page.Locator("#RoundRobinSessionCount").PressAsync("Tab");
 
             await Expect(Page.Locator("#RoundRobinSessionCount")).ToHaveValueAsync("6", InteractiveValue());
-            await Expect(Page.Locator(".crr-slots li")).ToHaveCountAsync(6, InteractiveCount());
+            await Expect(Page.Locator(".rrt-slots li")).ToHaveCountAsync(6, InteractiveCount());
         });
 
     [Fact(DisplayName = "Given a Round Robin on a Tab, when an Admin places an InfoPage on that Tab, then it is rejected because the screen shows Activities")]
@@ -135,7 +135,89 @@ public class RoundRobinScenarios : E2ETestBase
             await Expect(Page.GetByText($"{tab} already shows Activities")).ToBeVisibleAsync(InteractiveVisible());
         });
 
+    [Fact(DisplayName = "Given a Round Robin, when a Director edits its name, start and session count, then the page shows the new heading and Session times")]
+    public async Task GivenARoundRobin_WhenADirectorEditsItsNameStartAndSessionCount_ThenThePageShowsTheNewTiming() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Edit Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+            await SignOutAsync();
+            await CreateAndSignInDirectorAsync(eventId);
+            await OpenScreensAsync(eventId);
+            await Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" }).ClickAsync();
+            await Expect(Page.Locator("h1")).ToHaveTextAsync("Rotation", InteractiveText());
+
+            await OpenEditDialogAsync();
+            await Page.Locator("#RoundRobinName").FillAsync("Saturday Rotation");
+            await Page.Locator("#RoundRobinStartsAt").FillAsync("2028-06-13T10:00");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Fewer sessions" }).ClickAsync();
+            await Expect(Page.Locator(".rz-dialog .rrt-reduction")).ToContainTextAsync("removes Session 4", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator("h1")).ToHaveTextAsync("Saturday Rotation", InteractiveText());
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(3, InteractiveCount());
+            await Expect(Page.Locator(".rrd-sessions li").First).ToContainTextAsync("10:00–10:40", InteractiveContainText());
+            await Page.ReloadAsync();
+            await Expect(Page.Locator("h1")).ToHaveTextAsync("Saturday Rotation", InteractiveText());
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(3, InteractiveCount());
+        });
+
+    [Fact(DisplayName = "Given a Round Robin, when its edit would run past the Event's end, then the dialog explains and nothing is saved")]
+    public async Task GivenARoundRobin_WhenItsEditRunsPastTheEvent_ThenTheDialogExplainsAndSavesNothing() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Edit Fit Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+
+            await OpenEditDialogAsync();
+            await Page.Locator("#RoundRobinStartsAt").FillAsync("2028-06-14T16:00");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator(".rz-dialog [role=alert]")).ToContainTextAsync("after the Event ends", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Cancel" }).ClickAsync();
+            await Page.ReloadAsync();
+            await Expect(Page.Locator(".rrd-sessions li").First).ToContainTextAsync("9:00–9:40", InteractiveContainText());
+        });
+
+    [Fact(DisplayName = "Given the edit dialog, when the Sessions stepper reaches 6 or a larger number is typed, then plus is disabled and the count stays at 6")]
+    public async Task GivenTheEditDialog_WhenTheSessionCountPassesSix_ThenItStaysAtSix() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Edit Cap Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+
+            await OpenEditDialogAsync();
+            ILocator more = Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "More sessions" });
+            await more.ClickAsync();
+            await more.ClickAsync();
+            await Expect(Page.Locator("#RoundRobinSessionCount")).ToHaveValueAsync("6", InteractiveValue());
+            await Expect(more).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = InteractiveTimeoutMs });
+
+            await Page.Locator("#RoundRobinSessionCount").FillAsync("7");
+            await Page.Locator("#RoundRobinSessionCount").PressAsync("Tab");
+
+            await Expect(Page.Locator("#RoundRobinSessionCount")).ToHaveValueAsync("6", InteractiveValue());
+            await Expect(Page.Locator(".rrt-slots li")).ToHaveCountAsync(6, InteractiveCount());
+            await Expect(Page.Locator(".rz-dialog .rrt-reduction")).ToHaveCountAsync(0, InteractiveCount());
+        });
+
     private static string Unique(string label) => $"e2e-{label} {Guid.NewGuid():n}";
+
+    /// <remarks>Opens the dialog on the Round Robin page the browser is already on.</remarks>
+    private async Task OpenEditDialogAsync()
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Edit name & timing" }).ClickAsync();
+        await Expect(Page.Locator(".rz-dialog")).ToContainTextAsync("Save timing", InteractiveContainText());
+    }
 
     private string ScreensUrl(Guid eventId) => new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/screens").ToString();
 

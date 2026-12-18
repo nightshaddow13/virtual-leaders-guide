@@ -13,8 +13,8 @@ namespace VirtualLeadersGuide.Web.RoundRobins;
 /// <summary>Thin HTTP client over Api's <c>/api/roundRobins</c> JSON:API resource (P7-6, #150).</summary>
 /// <remarks>
 /// Mirrors <see cref="ApiInfoPagePlacementClient"/>'s shape: typed outcomes for the expected non-2xx responses and
-/// <see cref="RoundRobinDataUnavailableException"/> for everything else. Create and single read only - Patch and
-/// Delete arrive with P7-7 (#151) and P7-8 (#152). The Event's whole list is read through
+/// <see cref="RoundRobinDataUnavailableException"/> for everything else. Create, update (P7-7, #151) and single
+/// read - Delete arrives with P7-8 (#152). The Event's whole list is read through
 /// <see cref="ApiPlacementClient.GetTreeForEventAsync"/>, which already loads every other screen-shaping resource.
 /// </remarks>
 public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
@@ -85,6 +85,71 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
         EnsureExpectedStatus(response, HttpStatusCode.Created);
         var created = await ReadAsync<TierDocument<RoundRobinAttributesDto>>(response, cancellationToken);
         return (RoundRobinWriteOutcome.Success, ToDto(created.Data), []);
+    }
+
+    /// <summary>Changes a Round Robin's name and timing (P7-7, #151). The screen it sits on can't change.</summary>
+    /// <param name="id">The Round Robin's id.</param>
+    /// <param name="name">The grid's heading; blank is stored as none.</param>
+    /// <param name="startsAt">When Session 1 starts.</param>
+    /// <param name="sessionMinutes">Each Session's length.</param>
+    /// <param name="changeoverMinutes">The gap between Sessions.</param>
+    /// <param name="sessionCount">How many Sessions.</param>
+    /// <param name="cancellationToken">Propagated to the underlying HTTP calls.</param>
+    /// <returns>
+    /// <see cref="RoundRobinWriteOutcome.Success"/> with the Round Robin as stored; <see cref="RoundRobinWriteOutcome.Forbidden"/>;
+    /// <see cref="RoundRobinWriteOutcome.Invalid"/> with the Api's message for each offending field; or
+    /// <see cref="RoundRobinWriteOutcome.NotFound"/>.
+    /// </returns>
+    /// <remarks>
+    /// Api answers 200 with the resource when it changed something the caller didn't send (a trimmed name) and 204
+    /// otherwise, so a 204 is followed by a read: the caller always gets back what is actually stored. A 404 on that
+    /// read means the Round Robin was deleted in between. A blank <paramref name="name"/> is sent as an empty string,
+    /// not null: nulls are left out of the body, which would leave the stored name untouched instead of clearing it.
+    /// </remarks>
+    public async Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<FormError> Errors)> UpdateAsync(
+        Guid id, string? name, DateTimeOffset startsAt, int sessionMinutes, int changeoverMinutes, int sessionCount,
+        CancellationToken cancellationToken)
+    {
+        var body = new TierDocument<RoundRobinAttributesDto>
+        {
+            Data = new TierResourceObject<RoundRobinAttributesDto>
+            {
+                Type = ResourceType,
+                Id = id.ToString(),
+                Attributes = new RoundRobinAttributesDto
+                {
+                    Name = string.IsNullOrWhiteSpace(name) ? "" : name.Trim(),
+                    StartsAt = startsAt,
+                    SessionMinutes = sessionMinutes,
+                    ChangeoverMinutes = changeoverMinutes,
+                    SessionCount = sessionCount
+                }
+            }
+        };
+        using var request = NewRequest(HttpMethod.Patch, $"{RoundRobinsPath}/{id}", body);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Forbidden:
+                return (RoundRobinWriteOutcome.Forbidden, null, []);
+            case HttpStatusCode.NotFound:
+                return (RoundRobinWriteOutcome.NotFound, null, []);
+            case HttpStatusCode.UnprocessableEntity:
+                return (RoundRobinWriteOutcome.Invalid, null, await ReadFieldErrorsAsync(response, cancellationToken));
+            case HttpStatusCode.OK:
+                var updated = await ReadAsync<TierDocument<RoundRobinAttributesDto>>(response, cancellationToken);
+                return (RoundRobinWriteOutcome.Success, ToDto(updated.Data), []);
+        }
+
+        EnsureExpectedStatus(response, HttpStatusCode.NoContent);
+        (RoundRobinReadOutcome readOutcome, RoundRobinDto? stored) = await GetAsync(id, cancellationToken);
+        return readOutcome switch
+        {
+            RoundRobinReadOutcome.Success => (RoundRobinWriteOutcome.Success, stored, []),
+            RoundRobinReadOutcome.Forbidden => (RoundRobinWriteOutcome.Forbidden, null, []),
+            _ => (RoundRobinWriteOutcome.NotFound, null, [])
+        };
     }
 
     /// <summary>Reads one Round Robin.</summary>

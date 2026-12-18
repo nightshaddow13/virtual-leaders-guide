@@ -24,8 +24,8 @@ namespace VirtualLeadersGuide.Api.Data;
 /// <para>
 /// A "screen" is the exact (Tab, Sub Tab) pair, as for InfoPage Placement (ADR-0047's amendment): a Round Robin
 /// on a bare Tab and one on each of its Sub Tabs are separate. A screen that holds an InfoPage can't get one
-/// (ADR-0083). Only <see cref="WriteOperationKind.CreateResource"/> exists today; Patch and Delete arrive with
-/// P7-7 (#151) and P7-8 (#152).
+/// (ADR-0083). Create and <see cref="WriteOperationKind.UpdateResource"/> (P7-7, #151) exist today; Delete arrives
+/// with P7-8 (#152).
 /// </para>
 /// </remarks>
 public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<RoundRobin, Guid>
@@ -100,8 +100,32 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
         {
             await CreateAsync(resource, cancellationToken);
         }
+        else if (writeOperation == WriteOperationKind.UpdateResource)
+        {
+            await UpdateAsync(resource, cancellationToken);
+        }
 
         await base.OnWritingAsync(resource, writeOperation, cancellationToken);
+    }
+
+    /// <remarks>
+    /// <paramref name="resource"/> is the tracked stored row with the request's attributes already copied over it,
+    /// so the checks below see the merged values - a PATCH naming only <c>sessionCount</c> is still checked against
+    /// the stored start. The Event is the stored row's, never the caller's (<see cref="RoundRobin.EventId"/> accepts
+    /// none), and a missing row resolves to <see cref="NoEventSentinel"/>: a non-Admin gets 403 and learns nothing.
+    /// Fit is re-checked on every save, a rename included, so a Round Robin is never saved in a state that doesn't
+    /// fit its Event. The screen can't change (<see cref="RoundRobin.TabId"/> is create-only), so no screen checks run.
+    /// </remarks>
+    private async Task UpdateAsync(RoundRobin resource, CancellationToken cancellationToken)
+    {
+        Guid eventId = await _dbContext.RoundRobins.AsNoTracking()
+            .Where(roundRobin => roundRobin.Id == resource.Id)
+            .Select(roundRobin => roundRobin.EventId)
+            .FirstOrDefaultAsync(cancellationToken);
+        Authorize(eventId);
+
+        ValidateRanges(resource);
+        await ValidateFitsInEventAsync(resource, eventId, cancellationToken);
     }
 
     /// <remarks>
