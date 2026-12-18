@@ -1,5 +1,5 @@
 ---
-status: amended by P5-11 (#96) — Section's parent FK shape
+status: amended by P5-11 (#96) — Section's parent FK shape; amended by P7-6 (#150) — a Round Robin keeps its Tab/Sub Tab alive
 ---
 
 # Tab/Sub Tab/Section/Sub Section are real entities, not string columns
@@ -54,3 +54,8 @@ real foreign key from one column into two different target tables, so `ParentId`
 referential integrity at all for this relationship - and a discriminator-column idiom appears nowhere else
 in this schema, which otherwise always prefers a real, enforced FK (see `ConfigureFacilities`'s
 `Facility→FacilityType` FK for the schema's general posture on lookup references).
+
+## Amendment (P7-6, #150)
+
+A Tab or Sub Tab that owns a Round Robin is no longer reaped when nothing else references it. See ADR-0083. A
+Section is unaffected (ADR-0064).

@@ -1,5 +1,5 @@
 ---
-status: amended by P5-24 (#208)
+status: amended by P5-24 (#208); amended by P7-6 (#150) — a Round Robin screen counts as Activities content
 ---
 
 # InfoPage Placement stops at Sub Tab, and owns its Tab/Sub Tab screen exclusively
@@ -52,3 +52,9 @@ Building the InfoPage Placement settled what this ADR left open.
 - **Every Placement conflict is a 409 with a stable JSON:API error `code`**, so a client picks its own wording
   without matching on titles or showing server prose: `placement-duplicate`, `slot-has-infopage`,
   `slot-has-activities`, `slot-has-other-infopage`, `infopage-already-placed`.
+
+## Amendment (P7-6, #150)
+
+A screen that owns a Round Robin counts as Activities content even with no Activity on it, so an InfoPage can't
+be placed there (409 `slot-has-activities`) and a Round Robin can't be created on an InfoPage screen (409
+`slot-has-infopage`). See ADR-0083.

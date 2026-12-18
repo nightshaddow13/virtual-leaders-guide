@@ -1,0 +1,86 @@
+@using VirtualLeadersGuide.Web.RoundRobins
+@* The create dialog (wireframe 7c, P7-6 #150). Breaks ("+ Add a break") arrive with P7-18. *@
+
+<EditForm EditContext="editContext" OnSubmit="CreateAsync">
+    <div class="vlg-field">
+        <label for="RoundRobinName">Name <span class="crr-optional">optional</span></label>
+        <InputText id="RoundRobinName" @bind-Value="model.Name" class="rz-textbox rz-input-md" maxlength="@RoundRobinLimits.MaxNameLength" />
+        <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Shown as the grid's heading in the guide. Leave it blank and it reads "@RoundRobinDto.DefaultName".</RadzenText>
+        @FieldError("name")
+    </div>
+
+    <div class="vlg-field">
+        <label for="RoundRobinStartsAt">First session starts</label>
+        <InputDate id="RoundRobinStartsAt" Type="InputDateType.DateTimeLocal" @bind-Value="model.StartsAtLocal" class="rz-textbox rz-input-md" />
+        @FieldError("startsAt")
+    </div>
+
+    <div class="vlg-field">
+        <label for="RoundRobinSessionCount">Sessions</label>
+        <div class="crr-stepper">
+            <RadzenButton Icon="remove" ButtonStyle="ButtonStyle.Light" aria-label="Fewer sessions"
+                          Click="@(() => SetSessionCount(model.SessionCount - 1))"
+                          Disabled="@(model.SessionCount <= RoundRobinLimits.MinSessionCount)" />
+            <input @key="countInputKey" id="RoundRobinSessionCount" type="number" class="rz-textbox rz-input-md crr-count"
+                   min="@RoundRobinLimits.MinSessionCount" max="@RoundRobinLimits.MaxSessionCount"
+                   value="@model.SessionCount" @onchange="OnSessionCountChanged" />
+            <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Light" aria-label="More sessions"
+                          Click="@(() => SetSessionCount(model.SessionCount + 1))"
+                          Disabled="@(model.SessionCount >= RoundRobinLimits.MaxSessionCount)" />
+            <span class="crr-of">of @RoundRobinLimits.MaxSessionCount</span>
+        </div>
+        <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">
+            @(model.SessionCount >= RoundRobinLimits.MaxSessionCount
+                ? $"{RoundRobinLimits.MaxSessionCount} is the most a Round Robin can hold."
+                : $"Time slots, {RoundRobinLimits.MinSessionCount}–{RoundRobinLimits.MaxSessionCount}.")
+        </RadzenText>
+        @FieldError("sessionCount")
+    </div>
+
+    <div class="crr-pair">
+        <div class="vlg-field">
+            <label for="RoundRobinSessionMinutes">Each session lasts</label>
+            <div class="crr-unit">
+                <InputNumber id="RoundRobinSessionMinutes" @bind-Value="model.SessionMinutes" class="rz-textbox rz-input-md" />
+                <span>min</span>
+            </div>
+            @FieldError("sessionMinutes")
+        </div>
+        <div class="vlg-field">
+            <label for="RoundRobinChangeoverMinutes">Changeover between</label>
+            <div class="crr-unit">
+                <InputNumber id="RoundRobinChangeoverMinutes" @bind-Value="model.ChangeoverMinutes" class="rz-textbox rz-input-md" />
+                <span>min</span>
+            </div>
+            @FieldError("changeoverMinutes")
+        </div>
+    </div>
+
+    <div class="crr-preview" aria-live="polite">
+        <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Preview — worked out, not stored</RadzenText>
+        @if (Slots.Count == 0)
+        {
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Pick a start time to see the session times.</RadzenText>
+        }
+        else
+        {
+            <ul class="crr-slots">
+                @foreach (SessionSlot slot in Slots)
+                {
+                    <li>@slot.Number · @SessionSchedule.Range(slot, zone)</li>
+                }
+            </ul>
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">@SessionSchedule.RunsLine(Slots, zone) Stations and Groups come next.</RadzenText>
+        }
+    </div>
+
+    @if (alertMessage is not null)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false" Style="margin-block-start: 0.75rem;" Text="@alertMessage" />
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" Style="margin-block-start: 1rem;">
+        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" Disabled="@isBusy" />
+        <RadzenButton Text="Create Round Robin" ButtonType="ButtonType.Submit" Disabled="@isBusy" />
+    </RadzenStack>
+</EditForm>

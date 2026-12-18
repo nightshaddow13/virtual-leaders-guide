@@ -1,0 +1,217 @@
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+using VirtualLeadersGuide.Identity.Contracts;
+
+namespace VirtualLeadersGuide.E2E.Tests;
+
+/// <remarks>
+/// Covers P7-6 (#150, create a Round Robin on a Tab/Sub Tab) through the real UI: Activities → Screens →
+/// "+ Round Robin" → the minimal Round Robin page. Setup (the Event's dates, an Activity, a Placement) goes
+/// through the UI too, and needs no tracked teardown - deleting the Event removes its Tiers, Placements and
+/// Round Robins (<see cref="E2ETestBase.TrackEvent"/>). Tier names are Guid-suffixed. The Event runs three
+/// days, so the dialog's default start is 9:00 AM on day 2 (2028-06-13) in the browser's timezone.
+/// </remarks>
+public class RoundRobinScenarios : E2ETestBase
+{
+    [Fact(DisplayName = "Given a Director on a Tab with Activities, when they create a Round Robin with the defaults, then they land on its page and the Screens row reads Open Round Robin")]
+    public async Task GivenADirectorOnATabWithActivities_WhenTheyCreateARoundRobinWithTheDefaults_ThenTheyLandOnItsPage() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Round Robin Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await SignOutAsync();
+            await CreateAndSignInDirectorAsync(eventId);
+
+            await OpenScreensAsync(eventId);
+            await Expect(Row(tab)).ToContainTextAsync("1 Activity", InteractiveContainText());
+            await OpenCreateDialogAsync(tab);
+            await Expect(Page.Locator("#RoundRobinStartsAt")).ToHaveValueAsync("2028-06-13T09:00", InteractiveValue());
+            await Expect(Page.Locator(".crr-slots li")).ToHaveCountAsync(4, InteractiveCount());
+            await Expect(Page.Locator(".crr-slots li").First).ToContainTextAsync("9:00–9:40", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create Round Robin" }).ClickAsync();
+
+            await Expect(Page).ToHaveURLAsync(new Regex($"/dashboard/events/{eventId}/round-robins/[0-9a-f-]{{36}}$"), InteractiveUrl());
+            await Expect(Page.Locator("h1")).ToHaveTextAsync("Rotation", InteractiveText());
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(4, InteractiveCount());
+            await Expect(Page.Locator(".rrd-sessions li").Last).ToContainTextAsync("11:15–11:55", InteractiveContainText());
+
+            await OpenScreensAsync(eventId);
+            await Expect(Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" })).ToBeVisibleAsync(InteractiveVisible());
+            await Expect(Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "+ Round Robin" })).ToHaveCountAsync(0, InteractiveCount());
+        });
+
+    [Fact(DisplayName = "Given a Round Robin on a Tab, when the Tab's last Activity is deleted, then the Screens page still lists the Tab as No Activities yet with Open Round Robin")]
+    public async Task GivenARoundRobinOnATab_WhenItsLastActivityIsDeleted_ThenTheTabIsKeptAlive() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Keep Alive Host");
+            string tab = Unique("Saturday");
+            string activityName = await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+
+            await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/activities").ToString());
+            await Row(activityName).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
+            await Page.Locator(".rz-dialog")
+                .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true }).ClickAsync();
+            await Expect(Row(activityName)).ToHaveCountAsync(0, InteractiveCount());
+
+            await OpenScreensAsync(eventId);
+            await Expect(Row(tab)).ToContainTextAsync("No Activities yet", InteractiveContainText());
+            await Expect(Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" })).ToBeVisibleAsync(InteractiveVisible());
+        });
+
+    [Fact(DisplayName = "Given a Tab that holds an InfoPage, when an Admin opens Screens, then the row says it holds an InfoPage and offers no Round Robin action")]
+    public async Task GivenATabThatHoldsAnInfoPage_WhenTheAdminOpensScreens_ThenNoRoundRobinActionIsOffered() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("InfoPage Screen Host");
+            string tab = Unique("About");
+            await PlaceInfoPageAsync(eventId, tab);
+
+            await OpenScreensAsync(eventId);
+
+            await Expect(Row(tab)).ToContainTextAsync("Holds an InfoPage", InteractiveContainText());
+            await Expect(Row(tab).GetByRole(AriaRole.Button)).ToHaveCountAsync(0, InteractiveCount());
+        });
+
+    [Fact(DisplayName = "Given an Event ending at 5 PM, when an Admin starts a Round Robin so late its last session runs past the end, then the dialog explains and creates nothing")]
+    public async Task GivenAnEventWithAnEnd_WhenARoundRobinRunsPastIt_ThenTheDialogExplainsAndCreatesNothing() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Fit Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+
+            await OpenScreensAsync(eventId);
+            await OpenCreateDialogAsync(tab);
+            await Page.Locator("#RoundRobinStartsAt").FillAsync("2028-06-14T16:00");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create Round Robin" }).ClickAsync();
+
+            await Expect(Page.Locator(".rz-dialog [role=alert]")).ToContainTextAsync("after the Event ends", InteractiveContainText());
+            await Expect(Page).ToHaveURLAsync(new Regex("/screens$"), InteractiveUrl());
+        });
+
+    [Fact(DisplayName = "Given the create dialog, when the Sessions stepper reaches 6 or a larger number is typed, then plus is disabled and the count stays at 6")]
+    public async Task GivenTheCreateDialog_WhenTheSessionCountPassesSix_ThenItStaysAtSix() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Cap Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+
+            await OpenScreensAsync(eventId);
+            await OpenCreateDialogAsync(tab);
+            ILocator more = Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "More sessions" });
+            await more.ClickAsync();
+            await more.ClickAsync();
+            await Expect(Page.Locator("#RoundRobinSessionCount")).ToHaveValueAsync("6", InteractiveValue());
+            await Expect(more).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = InteractiveTimeoutMs });
+
+            await Page.Locator("#RoundRobinSessionCount").FillAsync("7");
+            await Page.Locator("#RoundRobinSessionCount").PressAsync("Tab");
+
+            await Expect(Page.Locator("#RoundRobinSessionCount")).ToHaveValueAsync("6", InteractiveValue());
+            await Expect(Page.Locator(".crr-slots li")).ToHaveCountAsync(6, InteractiveCount());
+        });
+
+    [Fact(DisplayName = "Given a Round Robin on a Tab, when an Admin places an InfoPage on that Tab, then it is rejected because the screen shows Activities")]
+    public async Task GivenARoundRobinOnATab_WhenAnInfoPageIsPlacedThere_ThenItIsRejected() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Screen Exclusion Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+
+            await PlaceInfoPageAsync(eventId, tab, expectRejection: true);
+
+            await Expect(Page.GetByText($"{tab} already shows Activities")).ToBeVisibleAsync(InteractiveVisible());
+        });
+
+    private static string Unique(string label) => $"e2e-{label} {Guid.NewGuid():n}";
+
+    private string ScreensUrl(Guid eventId) => new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/screens").ToString();
+
+    private async Task OpenScreensAsync(Guid eventId)
+    {
+        await Page.GotoAsync(ScreensUrl(eventId));
+        await Expect(Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Screens" })).ToBeVisibleAsync(InteractiveVisible());
+    }
+
+    private async Task OpenCreateDialogAsync(string tab)
+    {
+        await Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "+ Round Robin" }).ClickAsync();
+        await Expect(Page.Locator(".rz-dialog")).ToContainTextAsync($"New Round Robin on {tab}", InteractiveContainText());
+    }
+
+    /// <remarks>Three days (June 12-14, 2028), so the dialog's default is 9:00 AM on day 2; the Event ends 5 PM on day 3.</remarks>
+    private async Task<(Guid Id, string Name)> CreateEventWithDatesAsync(string label)
+    {
+        (Guid eventId, string name) = await CreateEventAsync(label);
+        await Page.GotoAsync(EventEditorUrl(eventId));
+        await Page.Locator("#StartsAt").FillAsync("2028-06-12T09:00");
+        await Page.Locator("#EndsAt").FillAsync("2028-06-14T17:00");
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save changes" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Uri(Fixture.WebBaseUrl, "dashboard").ToString(), InteractiveUrl());
+        return (eventId, name);
+    }
+
+    private async Task CreateRoundRobinAsync(Guid eventId, string tab)
+    {
+        await OpenScreensAsync(eventId);
+        await OpenCreateDialogAsync(tab);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create Round Robin" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(@"/round-robins/[0-9a-f-]{36}$"), InteractiveUrl());
+    }
+
+    /// <returns>The Activity's name.</returns>
+    private async Task<string> CreateAndPlaceActivityAsync(Guid eventId, string tab)
+    {
+        string name = Unique("Canoe Basics");
+        await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/activities/new").ToString());
+        await Page.Locator("#Name").FillAsync(name);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create activity" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex($"/dashboard/events/{eventId}/activities/[0-9a-f-]{{36}}$"), InteractiveUrl());
+
+        await Page.Locator("#PlacementTab").FillAsync(tab);
+        await Page.Locator("#PlacementTab").PressAsync("Tab");
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Place it" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save changes" }).ClickAsync();
+        await Expect(Page.Locator(".ptn-pending")).ToHaveCountAsync(0, InteractiveCount());
+        return name;
+    }
+
+    /// <summary>Creates an InfoPage and tries to place it on <paramref name="tab"/>; on success lands on the Info pages list.</summary>
+    private async Task PlaceInfoPageAsync(Guid eventId, string tab, bool expectRejection = false)
+    {
+        await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/info-pages/new").ToString());
+        await Page.Locator("#Title").FillAsync(Unique("Page"));
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create page" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new Regex(@"info-pages/[0-9a-f-]{36}$"), InteractiveUrl());
+        await Expect(Page.Locator(".ipe-placement")).ToBeVisibleAsync(InteractiveVisible());
+
+        await Page.Locator("#PlacementTab").FillAsync(tab);
+        await Page.Locator("#PlacementTab").PressAsync("Tab");
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save changes" }).ClickAsync();
+        if (!expectRejection)
+        {
+            await Expect(Page).ToHaveURLAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/info-pages").ToString(), InteractiveUrl());
+        }
+    }
+
+    private async Task<IdentityUserDto> CreateAndSignInDirectorAsync(Guid eventId)
+    {
+        IdentityUserDto director = await CreateTrackedUserAsync("e2e-director", CancellationToken.None);
+        await Fixture.IdentityApi.GrantDirectorAsync(director.Id, eventId, CancellationToken.None);
+
+        await new LoginPage(Page).SignInAsync(Fixture.WebBaseUrl, director.Email!, TestCredentials.KnownPassword);
+        return director;
+    }
+}

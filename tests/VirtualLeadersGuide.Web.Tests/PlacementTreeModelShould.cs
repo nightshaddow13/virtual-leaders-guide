@@ -1,5 +1,6 @@
 using VirtualLeadersGuide.Web.Activities;
 using VirtualLeadersGuide.Web.InfoPages;
+using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
@@ -860,5 +861,64 @@ public class PlacementTreeModelShould
         Assert.Equal(
             activityOnSubTab ? [] : [new TierRef(TierKind.SubTab, "Arrival"), new TierRef(TierKind.Tab, "Logistics")],
             impact.Reaped);
+    }
+
+    // --- Round Robins (ADR-0083) - paired with Api's TierReaper cases in PlacementsResourceShould -------
+
+    private static RoundRobinDto RoundRobinOn(Guid tab, Guid? subTab = null) => new()
+    {
+        Id = Guid.NewGuid(), TabId = tab, SubTabId = subTab, StartsAt = DateTimeOffset.UnixEpoch,
+        SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
+    };
+
+    [Fact]
+    public void KeepTheSubTabAndItsTab_WhenARoundRobinOwnsTheSubTab_ForDescribeDeletion()
+    {
+        Guid activity = Guid.NewGuid();
+        Guid tab = Guid.NewGuid();
+        var server = new PlacementTreeDto
+        {
+            Tabs = [new TabDto { Id = tab, Name = "Saturday", SortOrder = 0 }],
+            SubTabs = [new SubTabDto { Id = _roundRobin, TabId = tab, Name = "Rotation", SortOrder = 0 }],
+            Placements = [new PlacementDto { Id = Guid.NewGuid(), ActivityId = activity, TabId = tab, SubTabId = _roundRobin, SortOrder = 0 }],
+            RoundRobins = [RoundRobinOn(tab, _roundRobin)]
+        };
+
+        Assert.Empty(PlacementTreeModel.DescribeDeletion(server, activity).Reaped);
+    }
+
+    [Fact]
+    public void KeepTheBareTabButReapItsSubTab_WhenARoundRobinOwnsOnlyTheBareTab_ForDescribeDeletion()
+    {
+        Guid activity = Guid.NewGuid();
+        Guid tab = Guid.NewGuid();
+        var server = new PlacementTreeDto
+        {
+            Tabs = [new TabDto { Id = tab, Name = "Saturday", SortOrder = 0 }],
+            SubTabs = [new SubTabDto { Id = _roundRobin, TabId = tab, Name = "Rotation", SortOrder = 0 }],
+            Placements = [new PlacementDto { Id = Guid.NewGuid(), ActivityId = activity, TabId = tab, SubTabId = _roundRobin, SortOrder = 0 }],
+            RoundRobins = [RoundRobinOn(tab)]
+        };
+
+        Assert.Equal([new TierRef(TierKind.SubTab, "Rotation")], PlacementTreeModel.DescribeDeletion(server, activity).Reaped);
+    }
+
+    [Fact]
+    public void ReapTheTabAndSubTab_WhenTheRoundRobinBelongsToADifferentScreen_ForDescribeDeletion()
+    {
+        Guid activity = Guid.NewGuid();
+        Guid tab = Guid.NewGuid();
+        Guid otherTab = Guid.NewGuid();
+        var server = new PlacementTreeDto
+        {
+            Tabs = [new TabDto { Id = tab, Name = "Saturday", SortOrder = 0 }, new TabDto { Id = otherTab, Name = "Sunday", SortOrder = 1 }],
+            SubTabs = [new SubTabDto { Id = _roundRobin, TabId = tab, Name = "Rotation", SortOrder = 0 }],
+            Placements = [new PlacementDto { Id = Guid.NewGuid(), ActivityId = activity, TabId = tab, SubTabId = _roundRobin, SortOrder = 0 }],
+            RoundRobins = [RoundRobinOn(otherTab)]
+        };
+
+        Assert.Equal(
+            [new TierRef(TierKind.SubTab, "Rotation"), new TierRef(TierKind.Tab, "Saturday")],
+            PlacementTreeModel.DescribeDeletion(server, activity).Reaped);
     }
 }

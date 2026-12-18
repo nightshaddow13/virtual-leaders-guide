@@ -1,0 +1,25 @@
+/* The Screens page's row layout (P7-6, #150; wireframe 7b; ADR-0040). */
+
+.sl-name {
+    margin-inline-end: 0.5rem;
+    font-weight: 600;
+}
+
+.sl-subtab {
+    padding-inline-start: 1.5rem;
+}
+
+    .sl-subtab .sl-name {
+        font-weight: normal;
+    }
+
+.sl-none {
+    color: var(--vlg-ink-muted);
+}
+
+.sl-note {
+    max-width: 22rem;
+    font-size: 0.75rem;
+    color: var(--vlg-ink-muted);
+    white-space: normal;
+}

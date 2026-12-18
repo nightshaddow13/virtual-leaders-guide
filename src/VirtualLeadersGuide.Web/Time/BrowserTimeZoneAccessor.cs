@@ -23,7 +23,31 @@ namespace VirtualLeadersGuide.Web.Time;
 /// </remarks>
 public sealed class BrowserTimeZoneAccessor(IJSRuntime jsRuntime)
 {
+    /// <summary>
+    /// The zone to show times in until the browser's own has been read: US Eastern, where this guide's viewers
+    /// mostly are, so a page that can't call interop until its circuit connects usually shows the right clock
+    /// from its first paint and the swap to the real zone is invisible. <see cref="TimeZoneInfo.Utc"/> if the
+    /// host has no Eastern zone installed.
+    /// </summary>
+    public static TimeZoneInfo AssumedTimeZone { get; } = FindEastern();
+
     private TimeZoneInfo? _cached;
+
+    private static TimeZoneInfo FindEastern()
+    {
+        foreach (string id in new[] { "America/New_York", "Eastern Standard Time" })
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(id);
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+            }
+        }
+
+        return TimeZoneInfo.Utc;
+    }
 
     /// <summary>
     /// Returns the browser's <see cref="TimeZoneInfo"/>, resolving and caching it on first call this circuit.

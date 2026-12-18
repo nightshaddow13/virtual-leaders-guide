@@ -7,6 +7,7 @@ using VirtualLeadersGuide.Web.Authorization;
 using VirtualLeadersGuide.Web.Identity;
 using VirtualLeadersGuide.Web.InfoPages;
 using VirtualLeadersGuide.Web.JsonApi;
+using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Activities;
 
@@ -46,7 +47,9 @@ public sealed class ApiPlacementClient(InternalApiClient apiClient)
         Task<List<TierResourceObject<PlacementAttributesDto>>> placements = ListAsync<PlacementAttributesDto>(PlacementsPath, eventId, cancellationToken);
         Task<List<TierResourceObject<InfoPagePlacementAttributesDto>>> infoPagePlacements =
             ListAsync<InfoPagePlacementAttributesDto>("/api/infoPagePlacements", eventId, cancellationToken);
-        await Task.WhenAll(tabs, subTabs, sections, subSections, placements, infoPagePlacements);
+        Task<List<TierResourceObject<RoundRobinAttributesDto>>> roundRobins =
+            ListAsync<RoundRobinAttributesDto>("/api/roundRobins", eventId, cancellationToken);
+        await Task.WhenAll(tabs, subTabs, sections, subSections, placements, infoPagePlacements, roundRobins);
 
         return new PlacementTreeDto
         {
@@ -68,6 +71,7 @@ public sealed class ApiPlacementClient(InternalApiClient apiClient)
                 Id = Guid.Parse(r.Id!), SectionId = r.Attributes!.SectionId!.Value, Name = r.Attributes.Name!, SortOrder = r.Attributes.SortOrder ?? 0
             })],
             Placements = [.. placements.Result.Select(ToPlacementDto)],
+            RoundRobins = [.. roundRobins.Result.Select(ApiRoundRobinClient.ToDto)],
             InfoPagePlacements = [.. infoPagePlacements.Result.Select(r => new InfoPagePlacementDto
             {
                 Id = Guid.Parse(r.Id!), InfoPageId = r.Attributes!.InfoPageId!.Value, TabId = r.Attributes.TabId!.Value,

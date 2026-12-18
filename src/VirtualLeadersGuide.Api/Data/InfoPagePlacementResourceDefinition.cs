@@ -205,7 +205,9 @@ public sealed class InfoPagePlacementResourceDefinition : JsonApiResourceDefinit
     private async Task ValidateScreenIsFreeAsync(Guid placementId, Guid tabId, Guid? subTabId, CancellationToken cancellationToken)
     {
         if (await _dbContext.ActivityPlacements.AsNoTracking()
-                .AnyAsync(placement => placement.TabId == tabId && placement.SubTabId == subTabId, cancellationToken))
+                .AnyAsync(placement => placement.TabId == tabId && placement.SubTabId == subTabId, cancellationToken)
+            || await _dbContext.RoundRobins.AsNoTracking()
+                .AnyAsync(roundRobin => roundRobin.TabId == tabId && roundRobin.SubTabId == subTabId, cancellationToken))
         {
             throw PlacementErrors.Conflict(PlacementErrors.SlotHasActivities, "This screen already shows Activities.");
         }

@@ -1,0 +1,226 @@
+using System.Collections.Immutable;
+using JsonApiDotNetCore.Configuration;
+using JsonApiDotNetCore.Errors;
+using JsonApiDotNetCore.Middleware;
+using JsonApiDotNetCore.Queries.Expressions;
+using JsonApiDotNetCore.Resources;
+using JsonApiDotNetCore.Resources.Annotations;
+using Microsoft.EntityFrameworkCore;
+using VirtualLeadersGuide.Api.Authorization;
+
+namespace VirtualLeadersGuide.Api.Data;
+
+/// <summary>
+/// Enforces Admin/Director scoping on <c>/api/roundRobins</c> (P7-6, #150; ADR-0082) and validates a new Round
+/// Robin: its ranges, that it fits inside the Event's dates, and that its screen is free.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Scoping mirrors <see cref="InfoPagePlacementResourceDefinition"/>: a collection read is narrowed to the
+/// caller's assigned Events, a single-resource read outside them is a 403, and a write is authorized against the
+/// Event of the Tab the caller names - never an Event id the caller supplies, since
+/// <see cref="RoundRobin.EventId"/> accepts none.
+/// </para>
+/// <para>
+/// A "screen" is the exact (Tab, Sub Tab) pair, as for InfoPage Placement (ADR-0047's amendment): a Round Robin
+/// on a bare Tab and one on each of its Sub Tabs are separate. A screen that holds an InfoPage can't get one
+/// (ADR-0083). Only <see cref="WriteOperationKind.CreateResource"/> exists today; Patch and Delete arrive with
+/// P7-7 (#151) and P7-8 (#152).
+/// </para>
+/// </remarks>
+public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<RoundRobin, Guid>
+{
+    /// <remarks>See <see cref="ActivityResourceDefinition.NoEventSentinel"/> for why this sentinel is safe.</remarks>
+    private static readonly Guid NoEventSentinel = Guid.Empty;
+
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly VirtualLeadersGuideDbContext _dbContext;
+
+    /// <summary>Constructs the definition with the services it needs to authorize and validate writes.</summary>
+    /// <param name="resourceGraph">Passed through to <see cref="JsonApiResourceDefinition{TResource,TId}"/>.</param>
+    /// <param name="httpContextAccessor">Resolves the current request's user.</param>
+    /// <param name="dbContext">Backs every lookup below.</param>
+    public RoundRobinResourceDefinition(
+        IResourceGraph resourceGraph, IHttpContextAccessor httpContextAccessor, VirtualLeadersGuideDbContext dbContext)
+        : base(resourceGraph)
+    {
+        _httpContextAccessor = httpContextAccessor;
+        _dbContext = dbContext;
+    }
+
+    /// <inheritdoc/>
+    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter)
+    {
+        var policy = CurrentPolicy();
+        if (policy.IsAdmin)
+        {
+            return existingFilter;
+        }
+
+        IJsonApiRequest request = JsonApiResourceDefinitionHelpers.GetRequest(_httpContextAccessor, nameof(RoundRobinResourceDefinition));
+        if (request.PrimaryId is not null)
+        {
+            if (!policy.CanRead(StoredEventId(Guid.Parse(request.PrimaryId))))
+            {
+                throw ForbiddenException();
+            }
+
+            return existingFilter;
+        }
+
+        return JsonApiResourceDefinitionHelpers.And(existingFilter, BuildAssignedEventsFilter(policy));
+    }
+
+    private FilterExpression BuildAssignedEventsFilter(RoundRobinAccessPolicy policy)
+    {
+        AttrAttribute eventIdAttribute = ResourceType.GetAttributeByPropertyName(nameof(RoundRobin.EventId));
+        var eventIdChain = new ResourceFieldChainExpression(eventIdAttribute);
+
+        IImmutableSet<LiteralConstantExpression> constants = policy.AssignedEventIds.Count == 0
+            ? ImmutableHashSet.Create(new LiteralConstantExpression(NoEventSentinel))
+            : policy.AssignedEventIds
+                .Select(eventId => new LiteralConstantExpression(eventId))
+                .ToImmutableHashSet();
+
+        return new AnyExpression(eventIdChain, constants);
+    }
+
+    /// <remarks>A missing row resolves to <see cref="NoEventSentinel"/>, failing every non-Admin's read.</remarks>
+    private Guid StoredEventId(Guid roundRobinId) =>
+        _dbContext.RoundRobins.AsNoTracking()
+            .Where(roundRobin => roundRobin.Id == roundRobinId)
+            .Select(roundRobin => roundRobin.EventId)
+            .FirstOrDefault();
+
+    /// <inheritdoc/>
+    public override async Task OnWritingAsync(
+        RoundRobin resource, WriteOperationKind writeOperation, CancellationToken cancellationToken)
+    {
+        if (writeOperation == WriteOperationKind.CreateResource)
+        {
+            await CreateAsync(resource, cancellationToken);
+        }
+
+        await base.OnWritingAsync(resource, writeOperation, cancellationToken);
+    }
+
+    /// <remarks>
+    /// The Event comes from the Tab the caller names. A missing or unnamed Tab resolves to
+    /// <see cref="NoEventSentinel"/>: a non-Admin gets 403 and learns nothing, an Admin gets the 422. Validation
+    /// then runs cheapest first - shape, ranges, fit - and the two 409s last, since they need the database.
+    /// </remarks>
+    private async Task CreateAsync(RoundRobin resource, CancellationToken cancellationToken)
+    {
+        Guid eventId = resource.TabId is { } named
+            ? await _dbContext.Tabs.AsNoTracking()
+                .Where(tab => tab.Id == named)
+                .Select(tab => tab.EventId)
+                .FirstOrDefaultAsync(cancellationToken)
+            : NoEventSentinel;
+        Authorize(eventId);
+
+        if (eventId == NoEventSentinel)
+        {
+            throw PlacementErrors.Unprocessable(
+                "Unknown Tab.", "A Round Robin needs the Tab it renders under.", "/data/attributes/tabId");
+        }
+
+        Guid tabId = resource.TabId!.Value;
+        await ValidateSubTabAsync(tabId, resource.SubTabId, cancellationToken);
+        ValidateRanges(resource);
+        await ValidateFitsInEventAsync(resource, eventId, cancellationToken);
+        await ValidateScreenIsFreeAsync(tabId, resource.SubTabId, cancellationToken);
+
+        resource.EventId = eventId;
+    }
+
+    private async Task ValidateSubTabAsync(Guid tabId, Guid? subTabId, CancellationToken cancellationToken)
+    {
+        if (subTabId is { } named
+            && !await _dbContext.SubTabs.AsNoTracking().AnyAsync(s => s.Id == named && s.TabId == tabId, cancellationToken))
+        {
+            throw PlacementErrors.Unprocessable(
+                "Unknown Sub Tab.", $"Sub Tab '{named}' does not exist under this Tab.", "/data/attributes/subTabId");
+        }
+    }
+
+    private static void ValidateRanges(RoundRobin resource)
+    {
+        if (resource.Name is { Length: > RoundRobin.MaxNameLength })
+        {
+            throw PlacementErrors.Unprocessable(
+                "Name is too long.", $"A name may be at most {RoundRobin.MaxNameLength} characters.", "/data/attributes/name");
+        }
+
+        if (resource.StartsAt == default)
+        {
+            throw PlacementErrors.Unprocessable("Start is required.", "Give the first Session's start time.", "/data/attributes/startsAt");
+        }
+
+        RequireInRange(resource.SessionCount, RoundRobin.MinSessionCount, RoundRobin.MaxSessionCount, "sessionCount", "Sessions");
+        RequireInRange(resource.SessionMinutes, RoundRobin.MinSessionMinutes, RoundRobin.MaxSessionMinutes, "sessionMinutes", "Session length");
+        RequireInRange(resource.ChangeoverMinutes, RoundRobin.MinChangeoverMinutes, RoundRobin.MaxChangeoverMinutes, "changeoverMinutes", "Changeover");
+    }
+
+    private static void RequireInRange(int value, int min, int max, string attribute, string label)
+    {
+        if (value < min || value > max)
+        {
+            throw PlacementErrors.Unprocessable(
+                $"{label} is out of range.", $"{label} must be {min} to {max}.", $"/data/attributes/{attribute}");
+        }
+    }
+
+    /// <remarks>Each bound applies only when the Event has that date: an Event may have no dates at all, and cannot have an end without a start.</remarks>
+    private async Task ValidateFitsInEventAsync(RoundRobin resource, Guid eventId, CancellationToken cancellationToken)
+    {
+        (DateTimeOffset? eventStart, DateTimeOffset? eventEnd) = await _dbContext.Events.AsNoTracking()
+            .Where(e => e.Id == eventId)
+            .Select(e => new ValueTuple<DateTimeOffset?, DateTimeOffset?>(e.StartsAt, e.EndsAt))
+            .FirstAsync(cancellationToken);
+
+        if (eventStart is { } start && resource.StartsAt < start)
+        {
+            throw PlacementErrors.Unprocessable(
+                "Starts before the Event.", "The first Session can't start before the Event does.", "/data/attributes/startsAt");
+        }
+
+        if (eventEnd is { } end && resource.EndsAt > end)
+        {
+            throw PlacementErrors.Unprocessable(
+                "Runs past the Event.",
+                $"{resource.SessionCount} sessions would end at {resource.EndsAt:u}, after the Event ends. Start earlier or run fewer sessions.",
+                "/data/attributes/startsAt");
+        }
+    }
+
+    private async Task ValidateScreenIsFreeAsync(Guid tabId, Guid? subTabId, CancellationToken cancellationToken)
+    {
+        if (await _dbContext.InfoPagePlacements.AsNoTracking()
+                .AnyAsync(placement => placement.TabId == tabId && placement.SubTabId == subTabId, cancellationToken))
+        {
+            throw PlacementErrors.Conflict(PlacementErrors.SlotHasInfoPage, "This screen already shows an InfoPage.");
+        }
+
+        if (await _dbContext.RoundRobins.AsNoTracking()
+                .AnyAsync(roundRobin => roundRobin.TabId == tabId && roundRobin.SubTabId == subTabId, cancellationToken))
+        {
+            throw PlacementErrors.Conflict(PlacementErrors.RoundRobinExists, "This screen already has a Round Robin.");
+        }
+    }
+
+    private void Authorize(Guid eventId)
+    {
+        if (!CurrentPolicy().CanWrite(eventId))
+        {
+            throw ForbiddenException();
+        }
+    }
+
+    private RoundRobinAccessPolicy CurrentPolicy() =>
+        new(_httpContextAccessor.HttpContext?.User ?? throw new InvalidOperationException(
+            "RoundRobinResourceDefinition requires an active HttpContext."));
+
+    private static JsonApiException ForbiddenException() =>
+        JsonApiResourceDefinitionHelpers.ForbiddenException("You do not have permission to access this Round Robin.");
+}
