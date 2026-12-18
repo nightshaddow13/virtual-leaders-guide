@@ -47,6 +47,13 @@ repo, private included:
 
 Never put the images on the feature branch.
 
+## When the PR is opened
+
+The PR is opened as a **draft** as soon as the tests pass, so `/code-review` has somewhere to leave its
+findings for the user to reply to (`.claude/skills/code-review/SKILL.md`, steps 6 and 7). The screenshots don't
+exist yet at that point: the description's `## Screenshots` section says "Pending: added after the Chrome pass."
+and is replaced, with `gh pr edit --body`, once they do. Mark the PR ready then.
+
 ## Description layout
 
 Put a `## Screenshots` section after the summary: a short caption per image, light and dark side by side
