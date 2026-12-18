@@ -175,7 +175,7 @@ public class FacilityManagementScenarios : E2ETestBase
             TrackFacility(facilityId);
             TrackFacilityType(originalTypeId);
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = originalName });
+            ILocator row = Row(originalName);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Edit" }).ClickAsync();
             await Expect(Page).ToHaveURLAsync(
@@ -235,7 +235,7 @@ public class FacilityManagementScenarios : E2ETestBase
             await SignInAsAdminAsync();
             (Guid facilityId, string name) = await CreateFacilityThroughTheFormAsync();
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
             await ConfirmDeleteAsync();
@@ -251,7 +251,7 @@ public class FacilityManagementScenarios : E2ETestBase
             await SignInAsAdminAsync();
             (Guid facilityId, string name) = await CreateFacilityThroughTheFormAsync();
 
-            ILocator row = Page.Locator("tr").Filter(new LocatorFilterOptions { HasText = name });
+            ILocator row = Row(name);
             await Expect(row).ToBeVisibleAsync(InteractiveVisible());
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Edit" }).ClickAsync();
             await Expect(Page).ToHaveURLAsync(
