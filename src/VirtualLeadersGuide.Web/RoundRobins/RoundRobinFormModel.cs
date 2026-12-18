@@ -1,12 +1,12 @@
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
-/// <summary>One thing wrong with the create dialog, keyed by the Api attribute it concerns.</summary>
+/// <summary>One thing wrong with the timing dialog, keyed by the Api attribute it concerns.</summary>
 /// <param name="Field">The attribute name (<c>startsAt</c>, <c>sessionCount</c>, ...), matching the tail of Api's error pointer.</param>
 /// <param name="Message">What to tell the Director.</param>
 public readonly record struct FormError(string Field, string Message);
 
 /// <summary>
-/// The create dialog's values and the checks Api repeats on the server (P7-6, #150): ranges, and that the whole
+/// The timing dialog's values (create and edit) and the checks Api repeats on the server (P7-6, #150; P7-7, #151): ranges, and that the whole
 /// rotation fits inside whichever Event dates are set. Checking here too means a Director sees the problem as they
 /// type; Api's 422 stays the authority.
 /// </summary>
@@ -26,6 +26,19 @@ public sealed class RoundRobinFormModel
 
     /// <summary>The gap between Sessions, in minutes.</summary>
     public int ChangeoverMinutes { get; set; } = RoundRobinLimits.DefaultChangeoverMinutes;
+
+    /// <summary>Fills the form from a stored Round Robin, for the edit dialog.</summary>
+    /// <param name="roundRobin">The Round Robin as stored.</param>
+    /// <param name="zone">The viewer's timezone - the stored UTC start is shown as their wall clock.</param>
+    /// <returns>A model holding the Round Robin's values.</returns>
+    public static RoundRobinFormModel From(RoundRobinDto roundRobin, TimeZoneInfo zone) => new()
+    {
+        Name = roundRobin.Name,
+        StartsAtLocal = SessionSchedule.ToWallClock(roundRobin.StartsAt, zone),
+        SessionCount = roundRobin.SessionCount,
+        SessionMinutes = roundRobin.SessionMinutes,
+        ChangeoverMinutes = roundRobin.ChangeoverMinutes
+    };
 
     /// <summary>Pins a typed Session count into the allowed range - typing 7 or more snaps to 6.</summary>
     /// <param name="value">What was typed.</param>

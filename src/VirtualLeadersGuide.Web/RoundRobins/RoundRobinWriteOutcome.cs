@@ -1,9 +1,9 @@
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
-/// <summary>Outcomes <see cref="ApiRoundRobinClient.CreateAsync"/> distinguishes.</summary>
+/// <summary>Outcomes <see cref="ApiRoundRobinClient.CreateAsync"/> and <see cref="ApiRoundRobinClient.UpdateAsync"/> distinguish.</summary>
 public enum RoundRobinWriteOutcome
 {
-    /// <summary>Created.</summary>
+    /// <summary>Created or updated.</summary>
     Success,
 
     /// <summary>The caller may not write to this Event's Round Robins.</summary>
@@ -16,5 +16,8 @@ public enum RoundRobinWriteOutcome
     SlotHasInfoPage,
 
     /// <summary>The screen already has its one Round Robin (409 <c>round-robin-exists</c>).</summary>
-    AlreadyExists
+    AlreadyExists,
+
+    /// <summary>The Round Robin being updated no longer exists (404) - someone deleted it.</summary>
+    NotFound
 }
