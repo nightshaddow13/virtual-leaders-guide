@@ -19,6 +19,9 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
 {
     private const string JsonApiMediaType = "application/vnd.api+json";
 
+    /// <summary>The page size <see cref="ListAsync"/> asks for, since JsonApiDotNetCore returns only 10 Groups when none is given.</summary>
+    private const int MaxFetch = 9999;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
@@ -31,17 +34,14 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
     /// The Groups ordered by <see cref="GroupDto.SortOrder"/>, then Name (which only matters when two concurrent
     /// adds were given the same position), or an empty list on <see cref="GroupReadOutcome.Forbidden"/>.
     /// </returns>
-    /// <remarks>
-    /// Asks for one page of 9999 because JsonApiDotNetCore otherwise returns only 10, as <c>ApiPlacementClient</c> does.
-    /// An Event has tens of Groups at most.
-    /// </remarks>
+    /// <remarks>Asks for one page of <see cref="MaxFetch"/>, as <c>ApiPlacementClient</c> does: an Event has tens of Groups at most.</remarks>
     /// <exception cref="GroupDataUnavailableException">Api is unreachable or answered with an unexpected status.</exception>
     public async Task<(GroupReadOutcome Outcome, IReadOnlyList<GroupDto> Groups)> ListAsync(
         Guid eventId, CancellationToken cancellationToken)
     {
         string filter = Uri.EscapeDataString($"equals(eventId,'{eventId}')");
         using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"/api/groups?filter={filter}&sort=sortOrder,name&page[size]=9999");
+            HttpMethod.Get, $"/api/groups?filter={filter}&sort=sortOrder,name&page[size]={MaxFetch}");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
 
         using HttpResponseMessage response = await SendAsync(request, cancellationToken);
