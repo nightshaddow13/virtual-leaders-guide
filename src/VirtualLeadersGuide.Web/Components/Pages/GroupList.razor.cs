@@ -61,8 +61,9 @@ public partial class GroupList
 
     /// <remarks>
     /// Gates on <see cref="ApiEventClient.GetEventAsync"/>: the route carries only an <see cref="EventId"/>, so that is the
-    /// access check. The Groups read repeats it, so a Forbidden there is Denied and a failure there is Unavailable, rather
-    /// than showing the add form beside a list in an unknown state.
+    /// access check. Api narrows a Groups collection read to the caller's assigned Events, so an unassigned caller gets an
+    /// empty list there rather than a 403, and it is the Event read that denies them. A Forbidden from the Groups read is
+    /// still Denied, and a failure there is Unavailable, rather than showing the add form beside a list in an unknown state.
     /// </remarks>
     protected override async Task OnParametersSetAsync()
     {
@@ -146,7 +147,11 @@ public partial class GroupList
         editContext.NotifyFieldChanged(FieldIdentifier.Create(() => model.Name));
     }
 
-    /// <remarks>The field stays editable while the request is in flight, so <see cref="isSaving"/> also guards against Enter submitting twice.</remarks>
+    /// <remarks>
+    /// The field stays editable while the request is in flight, so <see cref="isSaving"/> also guards against Enter submitting twice.
+    /// On success the created Group is appended rather than the list refetched: Api puts a new Group last, so the
+    /// result is the list a refetch would return.
+    /// </remarks>
     private async Task AddAsync()
     {
         if (isSaving)
@@ -164,7 +169,6 @@ public partial class GroupList
             switch (outcome)
             {
                 case GroupWriteOutcome.Success:
-                    // Api puts a new Group last, so appending its response is the list a refetch would return.
                     groups.Add(created!);
                     NotificationService.Notify(NotificationSeverity.Success, "Group added");
                     ResetForm();
