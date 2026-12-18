@@ -25,7 +25,7 @@ public class ApiRoundRobinClientShould
     private static HttpResponseMessage Conflict(string code) =>
         JsonApiResponse(HttpStatusCode.Conflict, new { errors = new[] { new { status = "409", code, title = "Resource conflict." } } });
 
-    private static Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<string> Pointers)> Create(
+    private static Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<FormError> Errors)> Create(
         ApiRoundRobinClient client, Guid? tabId = null, Guid? subTabId = null, string? name = null) =>
         client.CreateAsync(tabId ?? Guid.NewGuid(), subTabId, name, Nine, 40, 5, 4, CancellationToken.None);
 
@@ -95,18 +95,24 @@ public class ApiRoundRobinClientShould
     }
 
     [Fact]
-    public async Task ReturnInvalidWithThePointers_WhenApiRefusesAValue_ForCreateAsync()
+    public async Task ReturnInvalidWithTheApisMessagePerField_WhenApiRefusesAValue_ForCreateAsync()
     {
         var handler = StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.UnprocessableEntity, new
         {
-            errors = new[] { new { status = "422", title = "Runs past the Event.", source = new { pointer = "/data/attributes/startsAt" } } }
+            errors = new object[]
+            {
+                new { status = "422", title = "Runs past the Event.", detail = "4 sessions would end after the Event ends.", source = new { pointer = "/data/attributes/startsAt" } },
+                new { status = "422", title = "Too short.", detail = (string?)null, source = new { pointer = "/data/attributes/sessionMinutes" } }
+            }
         });
 
-        (RoundRobinWriteOutcome outcome, RoundRobinDto? created, IReadOnlyList<string> pointers) = await Create(CreateClient(handler));
+        (RoundRobinWriteOutcome outcome, RoundRobinDto? created, IReadOnlyList<FormError> errors) = await Create(CreateClient(handler));
 
         Assert.Equal(RoundRobinWriteOutcome.Invalid, outcome);
         Assert.Null(created);
-        Assert.Equal(["/data/attributes/startsAt"], pointers);
+        Assert.Equal(
+            [new FormError("startsAt", "4 sessions would end after the Event ends."), new FormError("sessionMinutes", "Too short.")],
+            errors);
     }
 
     [Theory]

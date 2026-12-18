@@ -22,7 +22,7 @@ public class CreateRoundRobinDialogShould : BunitContext
     private static readonly ScreenRow Screen = new(
         ScreenKind.SubTab, "Round Robin", "Day Activities", TabId, SubTabId, ScreenHolds.Activities, 2, 3, null);
 
-    private Task<dynamic>? _open;
+    private Task<dynamic?>? _open;
 
     /// <remarks>See <see cref="DashboardRenderingShould"/>'s constructor remarks.</remarks>
     public CreateRoundRobinDialogShould()
@@ -229,13 +229,13 @@ public class CreateRoundRobinDialogShould : BunitContext
     {
         var handler = StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.UnprocessableEntity, new
         {
-            errors = new[] { new { status = "422", title = "Refused.", source = new { pointer = "/data/attributes/sessionMinutes" } } }
+            errors = new[] { new { status = "422", title = "Too short.", detail = "A session must last at least 5 minutes.", source = new { pointer = "/data/attributes/sessionMinutes" } } }
         });
         IRenderedComponent<CreateRoundRobinDialog> cut = RenderDialog(handler, EventStart, EventEnd);
 
         cut.Find("form").Submit();
 
-        Assert.Contains("Check this value and try again.", cut.Find("#RoundRobinSessionMinutes").ParentElement!.ParentElement!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("A session must last at least 5 minutes.", cut.Find("#RoundRobinSessionMinutes").ParentElement!.ParentElement!.TextContent, StringComparison.Ordinal);
         Assert.False(_open!.IsCompleted);
     }
 

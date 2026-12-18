@@ -8,87 +8,69 @@
 
 <RadzenComponents @rendermode="InteractiveServer" />
 
-@switch (state)
-{
-    case PageState.Denied:
-        <StatusPanel Title="You don't have access to this Event"
-                     Message="Ask an Admin to grant you access, or check you're signed in as the right person.">
-            <RadzenButton Text="Back to dashboard" Click="NavigateToDashboard" />
-        </StatusPanel>
-        break;
+<EventPageGate EventId="EventId" Context="gate">
+    <RadzenBreadCrumb>
+        <RadzenBreadCrumbItem Text="@(gate.IsAdmin ? "EVENTS" : "MY EVENTS")" Path="dashboard" />
+        <RadzenBreadCrumbItem Text="@gate.Event.Name.ToUpperInvariant()" Path="@($"dashboard/events/{EventId}")" />
+        <RadzenBreadCrumbItem Text="ACTIVITIES" Path="@($"dashboard/events/{EventId}/activities")" />
+        <RadzenBreadCrumbItem Text="SCREENS" />
+    </RadzenBreadCrumb>
 
-    case PageState.Unavailable:
-        <StatusPanel Title="Something went wrong loading this Event" Message="The Event store didn't respond. Try again.">
-            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-                <RadzenButton Text="Try again" Click="@(() => NavigationManager.Refresh(forceReload: true))" />
-                <RadzenButton Text="Back to dashboard" ButtonStyle="ButtonStyle.Light" Click="NavigateToDashboard" />
-            </RadzenStack>
-        </StatusPanel>
-        break;
+    <div style="margin-block-end: 1rem;">
+        <h1>Screens</h1>
+        <RadzenText TextStyle="TextStyle.Caption">Every Tab and Sub Tab in the guide</RadzenText>
+    </div>
 
-    case PageState.Ready:
-        <RadzenBreadCrumb>
-            <RadzenBreadCrumbItem Text="@(isAdmin ? "EVENTS" : "MY EVENTS")" Path="dashboard" />
-            <RadzenBreadCrumbItem Text="@eventName?.ToUpperInvariant()" Path="@($"dashboard/events/{EventId}")" />
-            <RadzenBreadCrumbItem Text="ACTIVITIES" Path="@($"dashboard/events/{EventId}/activities")" />
-            <RadzenBreadCrumbItem Text="SCREENS" />
-        </RadzenBreadCrumb>
+    <RadzenDataGrid TItem="ScreenRow" Data="@rows" AllowPaging="false" AllowSorting="false">
+        <Columns>
+            <RadzenDataGridColumn TItem="ScreenRow" Title="Screen" Sortable="false" Filterable="false">
+                <Template Context="row">
+                    <div class="@(row.Kind == ScreenKind.SubTab ? "sl-subtab" : null)">
+                        <span class="sl-name">@row.Name</span>
+                        <RadzenBadge Text="@(row.Kind == ScreenKind.Tab ? "TAB" : "SUB TAB")" BadgeStyle="BadgeStyle.Light" IsPill="true" />
+                    </div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ScreenRow" Title="Holds" Sortable="false" Filterable="false">
+                <Template Context="row">
+                    <div>@row.HoldsText</div>
+                    @if (row.Note is not null)
+                    {
+                        <div class="sl-note">@row.Note</div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="ScreenRow" Title="Round Robin" Sortable="false" Filterable="false" TextAlign="TextAlign.End">
+                <Template Context="row">
+                    @if (row.CanOpen)
+                    {
+                        <RadzenButton Text="Open Round Robin" Icon="autorenew" ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => Open(row))" />
+                    }
+                    else if (row.CanCreate)
+                    {
+                        <RadzenButton Text="+ Round Robin" ButtonStyle="ButtonStyle.Light"
+                                      Click="@(() => CreateAsync(row, gate.Event))" />
+                    }
+                    else
+                    {
+                        <span class="sl-none" aria-label="No Round Robin available">—</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+        <EmptyTemplate>
+            <RadzenText TextStyle="TextStyle.Body2">
+                No screens yet. Tabs and Sub Tabs are created when you place an Activity or an Info page under them.
+            </RadzenText>
+        </EmptyTemplate>
+    </RadzenDataGrid>
 
-        <div style="margin-block-end: 1rem;">
-            <h1>Screens</h1>
-            <RadzenText TextStyle="TextStyle.Caption">Every Tab and Sub Tab in the guide</RadzenText>
-        </div>
+    <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" AllowClose="false" Style="margin-block-start: 1rem;"
+                 Text="At most one Round Robin per screen. A Round Robin keeps its Tab or Sub Tab alive even with no Activities under it, and it makes the screen an Activities screen, so an InfoPage can't go there. A screen that already holds an InfoPage can't get one." />
 
-        <RadzenDataGrid TItem="ScreenRow" Data="@rows" AllowPaging="false" AllowSorting="false">
-            <Columns>
-                <RadzenDataGridColumn TItem="ScreenRow" Title="Screen" Sortable="false" Filterable="false">
-                    <Template Context="row">
-                        <div class="@(row.Kind == ScreenKind.SubTab ? "sl-subtab" : null)">
-                            <span class="sl-name">@row.Name</span>
-                            <RadzenBadge Text="@(row.Kind == ScreenKind.Tab ? "TAB" : "SUB TAB")" BadgeStyle="BadgeStyle.Light" IsPill="true" />
-                        </div>
-                    </Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ScreenRow" Title="Holds" Sortable="false" Filterable="false">
-                    <Template Context="row">
-                        <div>@row.HoldsText</div>
-                        @if (row.Note is not null)
-                        {
-                            <div class="sl-note">@row.Note</div>
-                        }
-                    </Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="ScreenRow" Title="Round Robin" Sortable="false" Filterable="false" TextAlign="TextAlign.End">
-                    <Template Context="row">
-                        @if (row.CanOpen)
-                        {
-                            <RadzenButton Text="Open Round Robin" Icon="autorenew" ButtonStyle="ButtonStyle.Light"
-                                          Click="@(() => Open(row))" />
-                        }
-                        else if (row.CanCreate)
-                        {
-                            <RadzenButton Text="+ Round Robin" ButtonStyle="ButtonStyle.Light" Click="@(() => CreateAsync(row))" />
-                        }
-                        else
-                        {
-                            <span class="sl-none" aria-label="No Round Robin available">—</span>
-                        }
-                    </Template>
-                </RadzenDataGridColumn>
-            </Columns>
-            <EmptyTemplate>
-                <RadzenText TextStyle="TextStyle.Body2">
-                    No screens yet. Tabs and Sub Tabs are created when you place an Activity or an Info page under them.
-                </RadzenText>
-            </EmptyTemplate>
-        </RadzenDataGrid>
-
-        <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" AllowClose="false" Style="margin-block-start: 1rem;"
-                     Text="At most one Round Robin per screen. A Round Robin keeps its Tab or Sub Tab alive even with no Activities under it, and it makes the screen an Activities screen, so an InfoPage can't go there. A screen that already holds an InfoPage can't get one." />
-
-        @if (loadErrorMessage is not null)
-        {
-            <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false" Style="margin-block-start: 1rem;" Text="@loadErrorMessage" />
-        }
-        break;
-}
+    @if (loadErrorMessage is not null)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" AllowClose="false" Style="margin-block-start: 1rem;" Text="@loadErrorMessage" />
+    }
+</EventPageGate>

@@ -8,52 +8,54 @@
 
 <RadzenComponents @rendermode="InteractiveServer" />
 
-@switch (state)
-{
-    case PageState.Denied:
-        <StatusPanel Title="You don't have access to this Round Robin"
-                     Message="Ask an Admin to grant you access, or check you're signed in as the right person.">
-            <RadzenButton Text="Back to dashboard" Click="NavigateToDashboard" />
-        </StatusPanel>
-        break;
+<EventPageGate EventId="EventId" Context="gate">
+    @switch (state)
+    {
+        case PageState.Denied:
+            <StatusPanel Title="You don't have access to this Round Robin"
+                         Message="Ask an Admin to grant you access, or check you're signed in as the right person.">
+                <RadzenButton Text="Back to screens" Click="NavigateToScreens" />
+            </StatusPanel>
+            break;
 
-    case PageState.NotFound:
-        <StatusPanel Title="Round Robin not found" Message="It may have been deleted, or the link may be wrong.">
-            <RadzenButton Text="Back to screens" Click="NavigateToScreens" />
-        </StatusPanel>
-        break;
+        case PageState.NotFound:
+            <StatusPanel Title="Round Robin not found" Message="It may have been deleted, or the link may be wrong.">
+                <RadzenButton Text="Back to screens" Click="NavigateToScreens" />
+            </StatusPanel>
+            break;
 
-    case PageState.Unavailable:
-        <StatusPanel Title="Something went wrong loading this Round Robin" Message="The store didn't respond. Try again.">
-            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-                <RadzenButton Text="Try again" Click="@(() => NavigationManager.Refresh(forceReload: true))" />
-                <RadzenButton Text="Back to screens" ButtonStyle="ButtonStyle.Light" Click="NavigateToScreens" />
-            </RadzenStack>
-        </StatusPanel>
-        break;
+        case PageState.Unavailable:
+            <StatusPanel Title="Something went wrong loading this Round Robin" Message="The store didn't respond. Try again.">
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                    <RadzenButton Text="Try again" Click="@(() => NavigationManager.Refresh(forceReload: true))" />
+                    <RadzenButton Text="Back to screens" ButtonStyle="ButtonStyle.Light" Click="NavigateToScreens" />
+                </RadzenStack>
+            </StatusPanel>
+            break;
 
-    case PageState.Ready:
-        <RadzenBreadCrumb>
-            <RadzenBreadCrumbItem Text="@(isAdmin ? "EVENTS" : "MY EVENTS")" Path="dashboard" />
-            <RadzenBreadCrumbItem Text="@eventName?.ToUpperInvariant()" Path="@($"dashboard/events/{EventId}")" />
-            <RadzenBreadCrumbItem Text="SCREENS" Path="@($"dashboard/events/{EventId}/screens")" />
-            <RadzenBreadCrumbItem Text="@screenName.ToUpperInvariant()" />
-        </RadzenBreadCrumb>
+        case PageState.Ready:
+            <RadzenBreadCrumb>
+                <RadzenBreadCrumbItem Text="@(gate.IsAdmin ? "EVENTS" : "MY EVENTS")" Path="dashboard" />
+                <RadzenBreadCrumbItem Text="@gate.Event.Name.ToUpperInvariant()" Path="@($"dashboard/events/{EventId}")" />
+                <RadzenBreadCrumbItem Text="SCREENS" Path="@($"dashboard/events/{EventId}/screens")" />
+                <RadzenBreadCrumbItem Text="@screenName.ToUpperInvariant()" />
+            </RadzenBreadCrumb>
 
-        <div style="margin-block-end: 1rem;">
-            <h1>@roundRobin!.Title</h1>
-            <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone)</RadzenText>
-        </div>
+            <div style="margin-block-end: 1rem;">
+                <h1>@roundRobin!.Title</h1>
+                <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone)</RadzenText>
+            </div>
 
-        <RadzenCard Variant="Variant.Outlined">
-            <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Sessions</RadzenText>
-            <ul class="rrd-sessions">
-                @foreach (SessionSlot slot in SessionSchedule.Slots(roundRobin.StartsAt, roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount))
-                {
-                    <li><strong>Session @slot.Number</strong> @SessionSchedule.Range(slot, zone)</li>
-                }
-            </ul>
-            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Stations, Groups and the rotation grid are added in later steps.</RadzenText>
-        </RadzenCard>
-        break;
-}
+            <RadzenCard Variant="Variant.Outlined">
+                <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Sessions</RadzenText>
+                <ul class="rrd-sessions">
+                    @foreach (SessionSlot slot in SessionSchedule.Slots(roundRobin.StartsAt, roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount))
+                    {
+                        <li><strong>Session @slot.Number</strong> @SessionSchedule.Range(slot, zone)</li>
+                    }
+                </ul>
+                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Stations, Groups and the rotation grid are added in later steps.</RadzenText>
+            </RadzenCard>
+            break;
+    }
+</EventPageGate>

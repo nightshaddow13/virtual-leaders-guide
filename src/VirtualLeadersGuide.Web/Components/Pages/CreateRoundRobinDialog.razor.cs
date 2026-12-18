@@ -114,7 +114,7 @@ public partial class CreateRoundRobinDialog
         isBusy = true;
         try
         {
-            (RoundRobinWriteOutcome outcome, RoundRobinDto? created, IReadOnlyList<string> pointers) =
+            (RoundRobinWriteOutcome outcome, RoundRobinDto? created, IReadOnlyList<FormError> apiErrors) =
                 await RoundRobinClient.CreateAsync(
                     Screen.TabId, Screen.SubTabId, model.Name, SessionSchedule.ToUtc(model.StartsAtLocal!.Value, zone),
                     model.SessionMinutes, model.ChangeoverMinutes, model.SessionCount, CancellationToken.None);
@@ -125,7 +125,7 @@ public partial class CreateRoundRobinDialog
                     DialogService.Close(created!.Id);
                     return;
                 case RoundRobinWriteOutcome.Invalid:
-                    errors = [.. pointers.Select(pointer => new FormError(pointer[(pointer.LastIndexOf('/') + 1)..], "Check this value and try again."))];
+                    errors = apiErrors;
                     alertMessage = errors.Count == 0 ? "Some of those values were refused. Check them and try again." : null;
                     break;
                 case RoundRobinWriteOutcome.Forbidden:

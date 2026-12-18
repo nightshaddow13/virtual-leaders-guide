@@ -1,0 +1,24 @@
+@using VirtualLeadersGuide.Web.Components.Pages
+
+@switch (state)
+{
+    case GateState.Denied:
+        <StatusPanel Title="You don't have access to this Event"
+                     Message="Ask an Admin to grant you access, or check you're signed in as the right person.">
+            <RadzenButton Text="Back to dashboard" Click="NavigateToDashboard" />
+        </StatusPanel>
+        break;
+
+    case GateState.Unavailable:
+        <StatusPanel Title="Something went wrong loading this Event" Message="The Event store didn't respond. Try again.">
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                <RadzenButton Text="Try again" Click="@(() => NavigationManager.Refresh(forceReload: true))" />
+                <RadzenButton Text="Back to dashboard" ButtonStyle="ButtonStyle.Light" Click="NavigateToDashboard" />
+            </RadzenStack>
+        </StatusPanel>
+        break;
+
+    case GateState.Ready:
+        @ChildContent(context!)
+        break;
+}

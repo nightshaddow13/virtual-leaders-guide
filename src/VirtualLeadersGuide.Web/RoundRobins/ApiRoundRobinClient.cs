@@ -39,10 +39,10 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
     /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
     /// <returns>
     /// <see cref="RoundRobinWriteOutcome.Success"/> with the created Round Robin; <see cref="RoundRobinWriteOutcome.Forbidden"/>;
-    /// <see cref="RoundRobinWriteOutcome.Invalid"/> with the offending pointers; <see cref="RoundRobinWriteOutcome.SlotHasInfoPage"/>;
+    /// <see cref="RoundRobinWriteOutcome.Invalid"/> with the Api's message for each offending field; <see cref="RoundRobinWriteOutcome.SlotHasInfoPage"/>;
     /// or <see cref="RoundRobinWriteOutcome.AlreadyExists"/>.
     /// </returns>
-    public async Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<string> Pointers)> CreateAsync(
+    public async Task<(RoundRobinWriteOutcome Outcome, RoundRobinDto? RoundRobin, IReadOnlyList<FormError> Errors)> CreateAsync(
         Guid tabId, Guid? subTabId, string? name, DateTimeOffset startsAt, int sessionMinutes, int changeoverMinutes,
         int sessionCount, CancellationToken cancellationToken)
     {
@@ -71,7 +71,7 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
             case HttpStatusCode.Forbidden:
                 return (RoundRobinWriteOutcome.Forbidden, null, []);
             case HttpStatusCode.UnprocessableEntity:
-                return (RoundRobinWriteOutcome.Invalid, null, await ReadErrorPointersAsync(response, cancellationToken));
+                return (RoundRobinWriteOutcome.Invalid, null, await ReadFieldErrorsAsync(response, cancellationToken));
             case HttpStatusCode.Conflict:
                 string? code = await ErrorDocument.ReadCodeAsync(response, JsonOptions, cancellationToken);
                 return code switch
@@ -169,10 +169,22 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken) =>
         (await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken))!;
 
-    private static async Task<IReadOnlyList<string>> ReadErrorPointersAsync(
+    /// <remarks>Each error becomes a <see cref="FormError"/> on the field its pointer ends in, worded with the Api's own detail (or title), so a rejection the client check let through reads the same as one it caught.</remarks>
+    private static async Task<IReadOnlyList<FormError>> ReadFieldErrorsAsync(
         HttpResponseMessage response, CancellationToken cancellationToken)
     {
         ErrorDocument document = await ReadAsync<ErrorDocument>(response, cancellationToken);
-        return [.. document.Errors.Select(error => error.Source?.Pointer).OfType<string>()];
+        List<FormError> fieldErrors = [];
+        foreach (ErrorObject error in document.Errors)
+        {
+            if (error.Source?.Pointer is { } pointer)
+            {
+                fieldErrors.Add(new FormError(
+                    pointer[(pointer.LastIndexOf('/') + 1)..],
+                    error.Detail ?? error.Title ?? "Check this value and try again."));
+            }
+        }
+
+        return fieldErrors;
     }
 }
