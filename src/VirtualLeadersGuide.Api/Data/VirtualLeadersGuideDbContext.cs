@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using VirtualLeadersGuide.Contracts;
 using VirtualLeadersGuide.Identity.Contracts;
 
 namespace VirtualLeadersGuide.Api.Data;
@@ -59,6 +60,9 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     /// <summary>Every <see cref="Activity"/> row (P5-6, #87).</summary>
     public DbSet<Activity> Activities => Set<Activity>();
 
+    /// <summary>Every <see cref="Group"/> row (P7-2, #146).</summary>
+    public DbSet<Group> Groups => Set<Group>();
+
     /// <summary>Every <see cref="Data.FacilityType"/> row (P8-2, #166).</summary>
     public DbSet<FacilityType> FacilityTypes => Set<FacilityType>();
 
@@ -94,6 +98,7 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         builder.Entity<Page>(ConfigurePages);
         builder.Entity<InfoPage>(ConfigureInfoPages);
         builder.Entity<Activity>(ConfigureActivities);
+        builder.Entity<Group>(ConfigureGroups);
         builder.Entity<FacilityType>(ConfigureFacilityTypes);
         builder.Entity<Facility>(ConfigureFacilities);
         builder.Entity<Tab>(ConfigureTabs);
@@ -321,6 +326,30 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     /// </remarks>
     private static void ConfigureActivityCheckConstraints(TableBuilder<Activity> table) =>
         table.HasCheckConstraint("CK_Activities_Name_NotEmpty", "TRIM(Name) <> ''");
+
+    /// <remarks>
+    /// The <see cref="Group"/>→<see cref="Event"/> foreign key cascades, like <see cref="Activity"/>'s. A later
+    /// table referencing both a Group and another Event-owned row must not cascade from the Group, or SQL Server
+    /// rejects it for multiple cascade paths. <c>IX_Groups_EventId_Name</c> is case-insensitive under SQL Server's
+    /// default collation; see <see cref="GroupResourceDefinition"/> for the portable pre-check in front of it.
+    /// </remarks>
+    private static void ConfigureGroups(EntityTypeBuilder<Group> entity)
+    {
+        entity.ToTable("Groups", ConfigureGroupCheckConstraints);
+
+        entity.Property(g => g.Name).HasMaxLength(GroupLimits.NameMaxLength);
+
+        entity.HasOne(g => g.Event)
+            .WithMany()
+            .HasForeignKey(g => g.EventId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.HasIndex(g => new { g.EventId, g.Name }).IsUnique();
+    }
+
+    /// <remarks>Backstop for a write that bypasses <see cref="Group.Name"/>'s trimming setter, in <see cref="BuildNameNotEmptyCheckSql"/>'s portable form.</remarks>
+    private static void ConfigureGroupCheckConstraints(TableBuilder<Group> table) =>
+        table.HasCheckConstraint("CK_Groups_Name_NotEmpty", "TRIM(Name) <> ''");
 
     /// <remarks>
     /// Unique on <see cref="Data.FacilityType.Name"/> (case-insensitively, matching SQL Server's default

@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\VirtualLeadersGuide.Contracts\VirtualLeadersGuide.Contracts.csproj" />
     <ProjectReference Include="..\VirtualLeadersGuide.Identity.Contracts\VirtualLeadersGuide.Identity.Contracts.csproj" />
     <ProjectReference Include="..\VirtualLeadersGuide.ServiceDefaults\VirtualLeadersGuide.ServiceDefaults.csproj" />
   </ItemGroup>

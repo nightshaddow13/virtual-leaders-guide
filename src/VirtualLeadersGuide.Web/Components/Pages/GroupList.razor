@@ -1,0 +1,54 @@
+@page "/dashboard/events/{EventId:guid}/groups"
+@attribute [Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+<PageTitle>Groups</PageTitle>
+
+<RadzenComponents @rendermode="InteractiveServer" />
+
+@switch (state)
+{
+    case PageState.Denied:
+        <StatusPanel Title="You don't have access to this Event"
+                     Message="Ask an Admin to grant you access, or check you're signed in as the right person.">
+            <RadzenButton Text="Back to dashboard" Click="@(() => NavigationManager.NavigateTo("dashboard", forceLoad: true))" />
+        </StatusPanel>
+        break;
+
+    case PageState.Unavailable:
+        <StatusPanel Title="Something went wrong loading this page" Message="The store didn't respond. Try again.">
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                <RadzenButton Text="Try again" Click="@(() => NavigationManager.Refresh(forceReload: true))" />
+                <RadzenButton Text="Back to dashboard" ButtonStyle="ButtonStyle.Light" Click="@(() => NavigationManager.NavigateTo("dashboard", forceLoad: true))" />
+            </RadzenStack>
+        </StatusPanel>
+        break;
+
+    case PageState.Ready:
+        <RadzenBreadCrumb>
+            <RadzenBreadCrumbItem Text="@(isAdmin ? "EVENTS" : "MY EVENTS")" Path="dashboard" />
+            <RadzenBreadCrumbItem Text="@eventName?.ToUpperInvariant()" Path="@($"dashboard/events/{EventId}")" />
+            <RadzenBreadCrumbItem Text="GROUPS" />
+        </RadzenBreadCrumb>
+
+        <h1 class="grp-title">Groups</h1>
+        <p class="grp-caption">SHARED BY EVERY ROUND ROBIN ON THIS EVENT</p>
+        <p class="grp-help">A Group is just a name — a den, patrol or crew that moves together. Each Round Robin picks which Groups rotate through it.</p>
+
+        <EditForm EditContext="editContext" OnValidSubmit="AddAsync">
+            <DataAnnotationsValidator />
+
+            <div class="grp-add">
+                <ImmediateInputText @ref="nameInput" id="Name" Value="@model.Name" ValueChanged="OnNameChanged"
+                                    ValueExpression="@(() => model.Name)" class="rz-textbox rz-input-md grp-name"
+                                    placeholder="New group name" aria-label="New group name" autocomplete="off" />
+                <RadzenButton Text="Add group" ButtonType="ButtonType.Submit" Disabled="@isSaving" />
+            </div>
+            <ValidationMessage For="@(() => model.Name)" class="rz-messages-error" />
+            @if (addErrorMessage is not null)
+            {
+                <p class="rz-messages-error grp-error" role="alert">@addErrorMessage</p>
+            }
+        </EditForm>
+        break;
+}

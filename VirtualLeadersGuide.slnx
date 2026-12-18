@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/VirtualLeadersGuide.Api/VirtualLeadersGuide.Api.csproj" />
     <Project Path="src/VirtualLeadersGuide.AppHost/VirtualLeadersGuide.AppHost.csproj" />
+    <Project Path="src/VirtualLeadersGuide.Contracts/VirtualLeadersGuide.Contracts.csproj" />
     <Project Path="src/VirtualLeadersGuide.Identity.Contracts/VirtualLeadersGuide.Identity.Contracts.csproj" />
     <Project Path="src/VirtualLeadersGuide.ServiceDefaults/VirtualLeadersGuide.ServiceDefaults.csproj" />
     <Project Path="src/VirtualLeadersGuide.Web/VirtualLeadersGuide.Web.csproj" />

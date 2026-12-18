@@ -41,6 +41,7 @@ builder.Services.AddResourceDefinition<UserRoleResourceDefinition>();
 builder.Services.AddResourceDefinition<ApplicationUserResourceDefinition>();
 builder.Services.AddResourceDefinition<InfoPageResourceDefinition>();
 builder.Services.AddResourceDefinition<ActivityResourceDefinition>();
+builder.Services.AddResourceDefinition<GroupResourceDefinition>();
 builder.Services.AddResourceDefinition<FacilityTypeResourceDefinition>();
 builder.Services.AddResourceDefinition<FacilityResourceDefinition>();
 builder.Services.AddResourceDefinition<TabResourceDefinition>();

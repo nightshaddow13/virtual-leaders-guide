@@ -415,6 +415,29 @@ public class EventEditorShould : BunitContext
             button => button.GetAttribute("aria-label")?.StartsWith("Remove ", StringComparison.Ordinal) == true);
     }
 
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Director")]
+    public void LinkToTheEventsGroups_WhenViewingAnExistingEvent_ForRenderPageLinks(string role)
+    {
+        Guid eventId = Guid.NewGuid();
+        RegisterClients(
+            StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = EventResource(eventId) }),
+            StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = Array.Empty<object>() }));
+        Bunit.TestDoubles.BunitAuthorizationContext auth = this.AddAuthorization();
+        auth.SetAuthorized("user-1");
+        auth.SetRoles(role);
+
+        IRenderedComponent<EventEditor> cut = Render<EventEditor>(parameters => parameters
+            .Add(component => component.Id, eventId));
+        IElement groupsButton = cut.FindAll("button")
+            .Single(button => button.TextContent.Contains("Groups", StringComparison.Ordinal));
+        groupsButton.Click();
+
+        var navigation = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        Assert.EndsWith($"dashboard/events/{eventId}/groups", navigation.Uri, StringComparison.Ordinal);
+    }
+
     private static object EventResource(Guid id, string status = "Draft") => new
     {
         type = "events",

@@ -253,6 +253,22 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
         return activity;
     }
 
+    /// <summary>Creates and persists a new <see cref="Group"/> via <see cref="Group.Create"/>.</summary>
+    /// <param name="eventId">The Event to scope the Group to - see <see cref="CreateEventAsync"/> for a real row satisfying the foreign key.</param>
+    /// <param name="name">The Group's Name.</param>
+    /// <param name="sortOrder">The Group's position among its Event's Groups.</param>
+    /// <returns>The newly persisted <see cref="Group"/>.</returns>
+    public async Task<Group> CreateGroupAsync(Guid eventId, string name = "Den 1", int sortOrder = 0)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Group group = Group.Create(eventId, name, sortOrder);
+
+        dbContext.Groups.Add(group);
+        await dbContext.SaveChangesAsync();
+        return group;
+    }
+
     /// <summary>
     /// Creates and persists a new <see cref="FacilityType"/> via <see cref="FacilityType.Create"/> - for
     /// tests (P8-2, #166) exercising <c>/api/facilityTypes</c> or <c>/api/facilities</c> against a real row.
