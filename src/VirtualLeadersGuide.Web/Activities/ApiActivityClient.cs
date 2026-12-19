@@ -231,7 +231,7 @@ public sealed class ApiActivityClient(InternalApiClient apiClient)
         {
             throw new ActivityDataUnavailableException(
                 $"The Activity store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
+                ApiFailure.Unexpected(response));
         }
     }
 

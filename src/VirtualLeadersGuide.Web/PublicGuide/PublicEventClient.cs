@@ -117,7 +117,7 @@ public sealed class PublicEventClient(IHttpClientFactory httpClientFactory)
         {
             throw new PublicGuideUnavailableException(
                 $"The public guide lookup (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
+                ApiFailure.Unexpected(response));
         }
     }
 }

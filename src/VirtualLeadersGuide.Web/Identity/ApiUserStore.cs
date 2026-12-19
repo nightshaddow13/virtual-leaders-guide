@@ -260,7 +260,7 @@ public sealed class ApiUserStore(IHttpClientFactory httpClientFactory, IdentityE
         {
             throw new IdentityStoreUnavailableException(
                 $"The identity store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
+                ApiFailure.Unexpected(response));
         }
     }
 

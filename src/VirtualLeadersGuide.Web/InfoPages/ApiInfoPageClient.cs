@@ -221,7 +221,7 @@ public sealed class ApiInfoPageClient(InternalApiClient apiClient)
         {
             throw new InfoPageDataUnavailableException(
                 $"The InfoPage store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
+                ApiFailure.Unexpected(response));
         }
     }
 

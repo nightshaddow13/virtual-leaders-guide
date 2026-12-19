@@ -36,5 +36,5 @@ alone.
 
 - Pages that catch a `*DataUnavailableException` themselves keep their inline errors (P15-4, #278), and failures
   inside a live interactive circuit still reach `#blazor-error-ui` (P15-5, #277).
-- Adding a status-code-dropping Api client would quietly make its 503s look like real errors; new clients keep
-  the status on the wrapped `HttpRequestException`.
+- A new Api client that builds its own unexpected-status exception would quietly make its 503s look like real
+  errors; clients use `ApiFailure.Unexpected(response)`, which keeps the status code.
