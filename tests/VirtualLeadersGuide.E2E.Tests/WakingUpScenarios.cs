@@ -78,6 +78,18 @@ public class WakingUpScenarios : E2ETestBase
             await Expect(Page).ToHaveURLAsync(Fixture.WebBaseUrl.ToString(), InteractiveUrl());
         });
 
+    [Fact(DisplayName = "Given a return URL hiding a second slash behind a tab, when the camp is ready, then the page goes to the home page instead")]
+    public async Task GivenAReturnUrlHidingASecondSlashBehindATab_WhenTheCampIsReady_ThenThePageGoesToTheHomePageInstead() =>
+        await RunAsync(async () =>
+        {
+            _readyStatus = 200;
+            await RouteReadyAsync();
+
+            await Page.GotoAsync(WakingUpUrl("/\t/example.com/evil"));
+
+            await Expect(Page).ToHaveURLAsync(Fixture.WebBaseUrl.ToString(), InteractiveUrl());
+        });
+
     [Fact(DisplayName = "Given the camp never answers, when three minutes pass, then the page shows the request ID")]
     public async Task GivenTheCampNeverAnswers_WhenThreeMinutesPass_ThenThePageShowsTheRequestId() =>
         await RunAsync(async () =>

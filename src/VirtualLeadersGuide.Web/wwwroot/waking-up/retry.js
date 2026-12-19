@@ -43,11 +43,22 @@
 
     // Only same-site paths: an absolute or protocol-relative URL here would make this page an open redirect.
     function safeReturnUrl(value) {
+        // Browsers drop tab and newline characters inside a URL, so "/\t/evil.com" would resolve to "//evil.com".
+        value = (value || '').replace(/[\t\r\n]/g, '');
+
         if (!value || value.charAt(0) !== '/' || value.charAt(1) === '/' || value.charAt(1) === '\\') {
             return '/';
         }
 
         if (value.indexOf('/waking-up.html') === 0) {
+            return '/';
+        }
+
+        try {
+            if (new URL(value, window.location.origin).origin !== window.location.origin) {
+                return '/';
+            }
+        } catch (e) {
             return '/';
         }
 
@@ -148,6 +159,10 @@
     }
 
     el.tryNow.addEventListener('click', function () {
+        if (inFlight) {
+            return;
+        }
+
         clearTimeout(pollTimer);
         poll();
     });
