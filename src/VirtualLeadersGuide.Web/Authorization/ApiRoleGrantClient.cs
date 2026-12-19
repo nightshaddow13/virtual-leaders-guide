@@ -89,7 +89,7 @@ public sealed class ApiRoleGrantClient(IHttpClientFactory httpClientFactory)
         {
             throw new AuthorizationDataUnavailableException(
                 $"The authorization store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase));
+                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
         }
     }
 }

@@ -1,0 +1,162 @@
+/* Only the static waking-up page consumes this; colours come from the --vlg-* tokens in app.css (ADR-0084). */
+body {
+    margin: 0;
+    background: var(--vlg-canvas);
+    color: var(--vlg-ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.wu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.5rem;
+    background: var(--vlg-surface);
+    border-bottom: 1px solid var(--vlg-line);
+}
+
+.wu-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--vlg-ink-strong);
+    text-decoration: none;
+}
+
+.wu-logo-mark {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--vlg-radius);
+    background-color: var(--vlg-moss);
+}
+
+.wu-brand-text {
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+
+.wu-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--vlg-line);
+    border-radius: var(--vlg-radius);
+    background: transparent;
+    color: var(--vlg-ink);
+    cursor: pointer;
+}
+
+.wu-theme-toggle svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.wu-main {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+    text-align: center;
+}
+
+.wu-title {
+    margin: 0 0 1rem;
+    font-size: 1.5rem;
+    color: var(--vlg-ink-strong);
+}
+
+.wu-scene {
+    position: relative;
+    border: 1px solid var(--vlg-line-strong);
+    border-radius: var(--vlg-radius-lg);
+    overflow: hidden;
+    background: var(--vlg-canvas-sunk);
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: manipulation;
+    cursor: pointer;
+}
+
+canvas:focus-visible,
+.wu-button:focus-visible,
+.wu-theme-toggle:focus-visible {
+    outline: 3px solid var(--vlg-focus);
+    outline-offset: 2px;
+}
+
+.wu-banner {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--vlg-surface-raised);
+    color: var(--vlg-ink-strong);
+    border-top: 1px solid var(--vlg-line-strong);
+    font-weight: 600;
+}
+
+.wu-banner[hidden],
+[hidden] {
+    display: none;
+}
+
+.wu-hint,
+.wu-muted {
+    color: var(--vlg-ink-muted);
+    margin: 0.5rem 0;
+}
+
+.wu-lead {
+    margin: 1rem 0 0.25rem;
+    font-size: 1.125rem;
+    color: var(--vlg-ink-strong);
+}
+
+.wu-status {
+    margin-top: 0.5rem;
+}
+
+.wu-button {
+    margin-top: 0.75rem;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--vlg-radius);
+    background: var(--vlg-primary);
+    color: var(--vlg-on-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wu-banner .wu-button {
+    margin-top: 0;
+}
+
+.wu-secondary {
+    background: transparent;
+    color: var(--vlg-ink-strong);
+    border-color: var(--vlg-line-strong);
+}
+
+code {
+    background: var(--vlg-canvas-sunk);
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--vlg-radius);
+    word-break: break-all;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+        animation: none !important;
+    }
+}

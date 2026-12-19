@@ -106,7 +106,7 @@ public sealed class ApiInfoPagePlacementClient(InternalApiClient apiClient)
 
         throw new InfoPageDataUnavailableException(
             $"The Placement store (Api) returned an unexpected {(int)response.StatusCode} response.",
-            new HttpRequestException(response.ReasonPhrase));
+            new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
     }
 
     private static HttpRequestMessage NewRequest(HttpMethod method, string uri)

@@ -71,7 +71,7 @@ public abstract class FacilityApiClientBase(InternalApiClient apiClient, string 
         {
             throw new FacilityDataUnavailableException(
                 $"The {storeName} store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase));
+                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
         }
     }
 

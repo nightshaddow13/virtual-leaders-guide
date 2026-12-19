@@ -326,7 +326,7 @@ public sealed class ApiDirectorClient(InternalApiClient apiClient)
         {
             throw new DirectorDataUnavailableException(
                 $"The Director store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase));
+                new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
         }
     }
 

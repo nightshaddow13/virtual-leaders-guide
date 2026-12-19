@@ -57,7 +57,7 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             default:
                 throw new GroupDataUnavailableException(
                     $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                    new HttpRequestException(response.ReasonPhrase));
+                    new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
         }
     }
 
@@ -104,7 +104,7 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             default:
                 throw new GroupDataUnavailableException(
                     $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                    new HttpRequestException(response.ReasonPhrase));
+                    new HttpRequestException(response.ReasonPhrase, null, response.StatusCode));
         }
     }
 
