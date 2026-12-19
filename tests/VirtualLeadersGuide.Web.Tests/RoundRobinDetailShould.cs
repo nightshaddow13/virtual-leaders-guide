@@ -156,6 +156,11 @@ public class RoundRobinDetailShould : BunitContext
         Assert.Contains("Round Robin not found", cut.Markup, StringComparison.Ordinal);
     }
 
+    /// <remarks>Opening the dialog from this page can't be driven here: its inputs sit under the page's <c>RadzenComponents</c>, and bUnit rejects the two interactive render modes. <see cref="RoundRobinTimingDialogShould"/> covers the dialog and the E2E scenarios cover the page flow.</remarks>
+    [Fact]
+    public void OfferEditNameAndTiming_ForReady() =>
+        Assert.Contains(RenderReady(null, null).FindAll("button"), b => b.TextContent.Trim() == "Edit name & timing");
+
     [Fact]
     public void ShowTheUnavailablePanel_WhenTheStoreThrows_ForOnParametersSetAsync()
     {

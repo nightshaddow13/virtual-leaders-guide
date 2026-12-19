@@ -1,14 +1,16 @@
 using Microsoft.AspNetCore.Components;
+using Radzen;
 using VirtualLeadersGuide.Web.Activities;
+using VirtualLeadersGuide.Web.Events;
 using VirtualLeadersGuide.Web.RoundRobins;
 using VirtualLeadersGuide.Web.Time;
 
 namespace VirtualLeadersGuide.Web.Components.Pages;
 
 /// <remarks>
-/// The minimal Round Robin page (P7-6, #150): wireframe 7d's header - the heading, the timing line - and the
-/// computed Session times, which is all a Round Robin has until Stations, Groups and the grid arrive (P7-7,
-/// P7-9..P7-11). "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
+/// The minimal Round Robin page (P7-6, #150): wireframe 7d's header - the heading, the timing line, and (P7-7, #151)
+/// the "Edit name &amp; timing" button - and the computed Session times, which is all a Round Robin has until
+/// Stations, Groups and the grid arrive (P7-9..P7-11). "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
 /// access is <see cref="EventPageGate"/>'s job. The owning screen's names come from the Event's tree, which also
 /// proves the Round Robin belongs to this Event: a Round Robin whose Tab isn't in it is treated as not found.
 /// </remarks>
@@ -22,6 +24,9 @@ public partial class RoundRobinDetail
 
     [Inject]
     private ApiPlacementClient PlacementClient { get; set; } = default!;
+
+    [Inject]
+    private DialogService DialogService { get; set; } = default!;
 
     [Inject]
     private BrowserTimeZoneAccessor TimeZoneAccessor { get; set; } = default!;
@@ -86,6 +91,28 @@ public partial class RoundRobinDetail
 
         zone = await TimeZoneAccessor.GetTimeZoneAsync();
         StateHasChanged();
+    }
+
+    /// <remarks>
+    /// The dialog closes with the saved <see cref="RoundRobinDto"/>, which replaces the one on screen so the
+    /// heading, tab title and Session times all follow with no second read. Any other close is a Cancel.
+    /// </remarks>
+    private async Task EditTimingAsync(EventDto eventDto)
+    {
+        dynamic? result = await DialogService.OpenAsync<RoundRobinTimingDialog>(
+            "Edit name & timing",
+            new Dictionary<string, object?>
+            {
+                [nameof(RoundRobinTimingDialog.Existing)] = roundRobin,
+                [nameof(RoundRobinTimingDialog.EventStartsAt)] = eventDto.StartsAt,
+                [nameof(RoundRobinTimingDialog.EventEndsAt)] = eventDto.EndsAt
+            },
+            new DialogOptions { Width = "520px", CloseDialogOnOverlayClick = false });
+
+        if (result is RoundRobinDto saved)
+        {
+            roundRobin = saved;
+        }
     }
 
     private void NavigateToScreens() => NavigationManager.NavigateTo($"dashboard/events/{EventId}/screens");

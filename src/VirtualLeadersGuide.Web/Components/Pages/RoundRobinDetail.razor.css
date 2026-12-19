@@ -1,4 +1,13 @@
-/* The minimal Round Robin page's Session list (P7-6, #150; wireframe 7d's header; ADR-0040). */
+/* The minimal Round Robin page's header and Session list (P7-6, #150; P7-7, #151; wireframe 7d's header; ADR-0040). */
+
+.rrd-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-block-end: 1rem;
+}
 
 .rrd-sessions {
     display: flex;

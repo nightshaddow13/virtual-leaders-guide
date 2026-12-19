@@ -12,8 +12,9 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Exposed at <c>/api/roundRobins</c> (P7-6, #150) with <see cref="JsonApiEndpoints.Query"/> and
-/// <see cref="JsonApiEndpoints.Post"/> only - P7-7 (#151) adds Patch and P7-8 (#152) adds Delete. Scoped
+/// Exposed at <c>/api/roundRobins</c> with <see cref="JsonApiEndpoints.Query"/> and
+/// <see cref="JsonApiEndpoints.Post"/> (P7-6, #150) and <see cref="JsonApiEndpoints.Patch"/> (P7-7, #151) - P7-8
+/// (#152) adds Delete. Scoped
 /// Admin/assigned-Director like <c>/api/infoPagePlacements</c> (ADR-0082); see
 /// <see cref="RoundRobinResourceDefinition"/>.
 /// </para>
@@ -23,7 +24,7 @@ namespace VirtualLeadersGuide.Api.Data;
 /// denormalized <see cref="EventId"/> and no foreign key to <see cref="Event"/> (ADR-0050, ADR-0072).
 /// </para>
 /// </remarks>
-[Resource(PublicName = "roundRobins", GenerateControllerEndpoints = JsonApiEndpoints.Query | JsonApiEndpoints.Post)]
+[Resource(PublicName = "roundRobins", GenerateControllerEndpoints = JsonApiEndpoints.Query | JsonApiEndpoints.Post | JsonApiEndpoints.Patch)]
 public class RoundRobin : Identifiable<Guid>
 {
     /// <summary>The fewest Sessions a Round Robin may have.</summary>
@@ -56,6 +57,7 @@ public class RoundRobin : Identifiable<Guid>
     public required Guid EventId { get; set; }
 
     /// <summary>The Tab this Round Robin renders under, or the Tab of <see cref="SubTabId"/> when that is set.</summary>
+    /// <remarks>Create-only: without <see cref="AttrCapabilities.AllowChange"/> a PATCH naming it is refused, since a Round Robin never moves screens (P7-7, #151).</remarks>
     [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate | AttrCapabilities.AllowFilter)]
     public Guid? TabId { get; set; }
 
@@ -63,6 +65,7 @@ public class RoundRobin : Identifiable<Guid>
     public Tab? Tab { get; set; }
 
     /// <summary>The Sub Tab this Round Robin renders under, or <see langword="null"/> when it owns the bare Tab's screen.</summary>
+    /// <remarks>Create-only, like <see cref="TabId"/>.</remarks>
     [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate | AttrCapabilities.AllowFilter)]
     public Guid? SubTabId { get; set; }
 

@@ -1,45 +1,45 @@
-/* The create-Round-Robin dialog's layout (P7-6, #150; wireframe 7c; ADR-0040). */
+/* The Round Robin timing dialog's layout, create and edit (P7-6 #150, P7-7 #151; wireframe 7c; ADR-0040). */
 
-.crr-optional {
+.rrt-optional {
     color: var(--vlg-ink-muted);
     font-size: 0.75rem;
     font-weight: normal;
 }
 
-.crr-stepper {
+.rrt-stepper {
     display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
-.crr-count {
+.rrt-count {
     width: 4.5rem;
     text-align: center;
 }
 
-.crr-of {
+.rrt-of {
     color: var(--vlg-ink-muted);
     font-size: 0.8125rem;
 }
 
-.crr-pair {
+.rrt-pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.75rem;
 }
 
-.crr-unit {
+.rrt-unit {
     display: flex;
     align-items: center;
     gap: 0.4rem;
 }
 
-    .crr-unit span {
+    .rrt-unit span {
         color: var(--vlg-ink-muted);
         font-size: 0.8125rem;
     }
 
-.crr-preview {
+.rrt-preview {
     margin-block-start: 0.5rem;
     padding: 0.625rem 0.75rem;
     border: 1px dashed var(--vlg-line);
@@ -47,7 +47,7 @@
     background: var(--vlg-canvas-sunk);
 }
 
-.crr-slots {
+.rrt-slots {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 1rem;

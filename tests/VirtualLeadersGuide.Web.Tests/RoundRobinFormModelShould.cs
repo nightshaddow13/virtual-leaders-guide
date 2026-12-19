@@ -129,4 +129,19 @@ public class RoundRobinFormModelShould
 
         Assert.Empty(model.Slots(Utc));
     }
+
+    [Fact]
+    public void HoldTheStoredValuesWithTheStartAsTheViewersWallClock_ForFrom()
+    {
+        var stored = new RoundRobinDto
+        {
+            Id = Guid.NewGuid(), TabId = Guid.NewGuid(), Name = "Saturday",
+            StartsAt = new DateTimeOffset(2026, 6, 13, 14, 0, 0, TimeSpan.Zero), SessionMinutes = 30, ChangeoverMinutes = 10, SessionCount = 3
+        };
+        TimeZoneInfo chicago = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
+
+        RoundRobinFormModel model = RoundRobinFormModel.From(stored, chicago);
+
+        Assert.Equal(("Saturday", Nine, 3, 30, 10), (model.Name, model.StartsAtLocal, model.SessionCount, model.SessionMinutes, model.ChangeoverMinutes));
+    }
 }
