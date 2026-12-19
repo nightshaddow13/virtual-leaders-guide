@@ -66,8 +66,8 @@
                 {
                     Guid groupId = group.Id;
                     <GroupRow @key="groupId" Group="group" IsEditing="@(groupId == editingId)"
-                              OnEditRequested="@(() => StartEditing(groupId))" OnEditEnded="EndEditing"
-                              OnRenamed="OnRenamed" OnGone="@(() => OnGone(groupId))" OnDenied="OnDenied" />
+                              OnEditRequested="@(() => StartEditing(groupId))" OnEditEnded="@(() => EndEditing(groupId))"
+                              OnRenamed="HandleRenamed" OnGone="@(() => HandleGone(groupId))" OnDenied="HandleDenied" />
                 }
             </ul>
         }

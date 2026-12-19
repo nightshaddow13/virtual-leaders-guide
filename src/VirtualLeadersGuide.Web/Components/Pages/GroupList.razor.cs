@@ -207,10 +207,20 @@ public partial class GroupList
     /// <remarks>Setting the one id is what closes any other row's editor, along with whatever was typed in it.</remarks>
     private void StartEditing(Guid id) => editingId = id;
 
-    private void EndEditing() => editingId = null;
+    /// <remarks>
+    /// Clears the open row only if it is still <paramref name="id"/>: a save that finishes after the user has moved
+    /// on to another row must not close that row's editor.
+    /// </remarks>
+    private void EndEditing(Guid id)
+    {
+        if (editingId == id)
+        {
+            editingId = null;
+        }
+    }
 
     /// <remarks>Swaps the row in place rather than refetching: a rename leaves a Group's position alone.</remarks>
-    private void OnRenamed(GroupDto renamed)
+    private void HandleRenamed(GroupDto renamed)
     {
         int index = groups.FindIndex(group => group.Id == renamed.Id);
         if (index >= 0)
@@ -222,14 +232,14 @@ public partial class GroupList
     }
 
     /// <remarks>The Group was deleted since the page loaded, so the list drops it rather than keep a row that can't be renamed.</remarks>
-    private void OnGone(Guid id)
+    private void HandleGone(Guid id)
     {
         groups.RemoveAll(group => group.Id == id);
-        editingId = null;
+        EndEditing(id);
         NotificationService.Notify(NotificationSeverity.Warning, "That Group no longer exists.");
     }
 
-    private void OnDenied() => state = PageState.Denied;
+    private void HandleDenied() => state = PageState.Denied;
 
     /// <remarks>
     /// Normal use rarely reaches either specific message: the Event comes from an already-verified route and

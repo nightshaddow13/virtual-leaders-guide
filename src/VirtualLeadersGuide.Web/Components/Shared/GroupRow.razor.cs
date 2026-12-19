@@ -165,7 +165,7 @@ public partial class GroupRow : IAsyncDisposable
             switch (outcome)
             {
                 case GroupWriteOutcome.Success:
-                    focusButtonAfterRender = true;
+                    focusButtonAfterRender = IsEditing;
                     await OnRenamed.InvokeAsync(new GroupDto
                     {
                         Id = Group.Id,
@@ -176,11 +176,10 @@ public partial class GroupRow : IAsyncDisposable
                     await OnEditEnded.InvokeAsync();
                     break;
                 case GroupWriteOutcome.Conflict:
-                    errorMessage = $"“{name}” is already a Group on this Event. Names are unique per Event, ignoring case.";
-                    focusInputAfterRender = true;
+                    ShowError($"“{name}” is already a Group on this Event. Names are unique per Event, ignoring case.");
                     break;
                 case GroupWriteOutcome.Invalid:
-                    errorMessage = InvalidMessage(pointers);
+                    ShowError(InvalidMessage(pointers));
                     break;
                 case GroupWriteOutcome.NotFound:
                     await OnGone.InvokeAsync();
@@ -189,18 +188,28 @@ public partial class GroupRow : IAsyncDisposable
                     await OnDenied.InvokeAsync();
                     break;
                 default:
-                    errorMessage = GenericError;
+                    ShowError(GenericError);
                     break;
             }
         }
         catch (GroupDataUnavailableException)
         {
-            errorMessage = GenericError;
+            ShowError(GenericError);
         }
         finally
         {
             isSaving = false;
         }
+    }
+
+    /// <remarks>
+    /// Puts the cursor back in the field, so the person who pressed Save lands on what needs fixing rather than on
+    /// the button. Skipped once the row has closed (cancelled, or another row opened): there is no field to focus.
+    /// </remarks>
+    private void ShowError(string message)
+    {
+        errorMessage = message;
+        focusInputAfterRender = IsEditing;
     }
 
     /// <remarks>

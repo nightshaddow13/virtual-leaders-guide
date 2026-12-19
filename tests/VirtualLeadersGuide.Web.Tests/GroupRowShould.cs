@@ -94,6 +94,16 @@ public class GroupRowShould : BunitContext
     }
 
     [Fact]
+    public void RaiseEditEnded_WhenEscapeIsPressedOnTheSaveButton_ForOnKeyDown()
+    {
+        IRenderedComponent<GroupRow> cut = RenderRow(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent));
+
+        cut.FindAll("button").Single(button => button.TextContent == "Save").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Equal(1, ended);
+    }
+
+    [Fact]
     public void IgnoreOtherKeys_WhenTyping_ForOnKeyDown()
     {
         IRenderedComponent<GroupRow> cut = RenderRow(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent));

@@ -158,10 +158,10 @@ public sealed class GroupResourceDefinition : JsonApiResourceDefinition<Group, G
     /// SQL Server's default collation, since SQLite's is case-sensitive (ADR-0014). Runs on rename as well as create
     /// (P7-4, #148): without it a rename to another Group's name in a different case passes here and fails on the
     /// index as a 500. The Group's own id is excluded, so changing only the case of its own name is allowed.
-    /// Two concurrent adds can
-    /// still both pass this check: the loser then hits the unique index and surfaces as a 500, and
-    /// <see cref="NextSortOrderAsync"/> can hand both the same position. Accepted, the same gap
-    /// <see cref="FacilityTypeResourceDefinition"/> accepts, since Groups are named by one Director at a time.
+    /// Two concurrent writes of the same name (two adds, two renames, or an add and a rename) can still both pass
+    /// this check: the loser then hits the unique index and surfaces as a 500, and <see cref="NextSortOrderAsync"/>
+    /// can hand two adds the same position. Accepted, the same gap <see cref="FacilityTypeResourceDefinition"/>
+    /// accepts, since Groups are named by one Director at a time.
     /// </remarks>
     private async Task CheckForConflictsAsync(Group resource, CancellationToken cancellationToken)
     {

@@ -4,6 +4,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Radzen;
 using VirtualLeadersGuide.Web.Components.Pages;
+using VirtualLeadersGuide.Web.Components.Shared;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
@@ -218,6 +219,19 @@ public class GroupListShould : BunitContext
         Assert.Equal("Den 2", RenameInput(cut).GetAttribute("value"));
         Assert.Equal(["Den 1"], GroupNames(cut));
         Assert.NotNull(cut.Find("button[aria-label='Rename Den 1']"));
+    }
+
+    [Fact]
+    public void KeepTheOpenEditor_WhenAnEarlierRowsEditEndsLate_ForEndEditing()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(Created(), "Den 1", "Den 2");
+        OpenRename(cut, "Den 1");
+        OpenRename(cut, "Den 2");
+        GroupRow first = cut.FindComponents<GroupRow>()[0].Instance;
+
+        cut.InvokeAsync(() => first.OnEditEnded.InvokeAsync()).GetAwaiter().GetResult();
+
+        Assert.Equal("Den 2", RenameInput(cut).GetAttribute("value"));
     }
 
     [Fact]
