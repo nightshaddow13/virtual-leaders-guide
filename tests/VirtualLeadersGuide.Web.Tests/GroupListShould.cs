@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Radzen;
@@ -135,32 +136,122 @@ public class GroupListShould : BunitContext
         Assert.False(requestSent);
     }
 
+    [Fact]
+    public void ListTheGroupsInResponseOrder_WhenTheEventHasGroups_ForOnParametersSetAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(Created(), "Den 2", "Den 1", "Webelos Patrol");
+
+        Assert.Equal(["Den 2", "Den 1", "Webelos Patrol"], cut.FindAll("li.grp-row").Select(row => row.TextContent));
+        Assert.Empty(cut.FindAll(".grp-empty"));
+    }
+
+    [Fact]
+    public void ShowTheEmptyState_WhenTheEventHasNoGroups_ForOnParametersSetAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(Created());
+
+        Assert.Contains("No Groups yet", cut.Find(".grp-empty").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("ul.grp-list"));
+    }
+
+    [Theory]
+    [InlineData(0, "SHARED BY EVERY ROUND ROBIN ON THIS EVENT")]
+    [InlineData(1, "1 GROUP · SHARED BY EVERY ROUND ROBIN ON THIS EVENT")]
+    [InlineData(3, "3 GROUPS · SHARED BY EVERY ROUND ROBIN ON THIS EVENT")]
+    public void CountTheGroupsInTheCaption_ForCaptionText(int count, string expected)
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(
+            Created(), [.. Enumerable.Range(1, count).Select(number => $"Den {number}")]);
+
+        Assert.Equal(expected, cut.Find(".grp-caption").TextContent);
+    }
+
+    [Fact]
+    public void ShowDenied_WhenTheGroupReadIsForbidden_ForOnParametersSetAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderPage(EventFound(), StubHttpMessageHandler.RespondingWith(HttpStatusCode.Forbidden));
+
+        Assert.Contains("You don't have access to this Event", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("form"));
+    }
+
+    [Fact]
+    public void ShowUnavailable_WhenTheGroupStoreThrows_ForOnParametersSetAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderPage(
+            EventFound(), StubHttpMessageHandler.ThrowingOn(() => new HttpRequestException("simulated Api outage")));
+
+        Assert.Contains("Something went wrong loading this page", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("form"));
+    }
+
+    [Fact]
+    public void AppendTheNewGroupAndUpdateTheCaption_WhenTheGroupIsCreated_ForAddAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(Created(), "Den 2");
+
+        Add(cut, "Den 1");
+
+        Assert.Equal(["Den 2", "Den 1"], cut.FindAll("li.grp-row").Select(row => row.TextContent));
+        Assert.StartsWith("2 GROUPS", cut.Find(".grp-caption").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void KeepTheList_WhenApiRespondsWithConflict_ForAddAsync()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.Conflict), "Den 4");
+
+        Add(cut, "den 4");
+
+        Assert.Equal(["Den 4"], cut.FindAll("li.grp-row").Select(row => row.TextContent));
+    }
+
     private static void Add(IRenderedComponent<GroupList> cut, string name)
     {
         cut.Find("#Name").Input(name);
         cut.Find("form").Submit();
     }
 
-    private IRenderedComponent<GroupList> RenderReadyPage(HttpMessageHandler groupHandler) =>
-        RenderPage(
-            StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new
+    /// <remarks>GETs answer with a list of <paramref name="existing"/> Group names; every other request goes to <paramref name="createHandler"/>.</remarks>
+    private IRenderedComponent<GroupList> RenderReadyPage(HttpMessageHandler createHandler, params string[] existing) =>
+        RenderPage(EventFound(), RoutedGroupHandler(createHandler, existing));
+
+    private static StubHttpMessageHandler EventFound() =>
+        StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new
+        {
+            data = new
             {
-                data = new
+                type = "events",
+                id = Guid.NewGuid().ToString(),
+                attributes = new
                 {
-                    type = "events",
-                    id = Guid.NewGuid().ToString(),
-                    attributes = new
-                    {
-                        name = "Fall Camporee",
-                        slug = "fall-camporee",
-                        passcode = "TigerLantern",
-                        status = "Draft",
-                        startsAt = (DateTimeOffset?)null,
-                        endsAt = (DateTimeOffset?)null
-                    }
+                    name = "Fall Camporee",
+                    slug = "fall-camporee",
+                    passcode = "TigerLantern",
+                    status = "Draft",
+                    startsAt = (DateTimeOffset?)null,
+                    endsAt = (DateTimeOffset?)null
                 }
-            }),
-            groupHandler);
+            }
+        });
+
+    private static StubHttpMessageHandler RoutedGroupHandler(HttpMessageHandler createHandler, string[] existing)
+    {
+        var createInvoker = new HttpMessageInvoker(createHandler);
+        return new StubHttpMessageHandler(request => request.Method == HttpMethod.Get
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(GroupCollection(existing)) }
+            : createInvoker.SendAsync(request, CancellationToken.None).GetAwaiter().GetResult());
+    }
+
+    private static object GroupCollection(string[] names) => new
+    {
+        data = names.Select((name, index) => new
+        {
+            type = "groups",
+            id = Guid.NewGuid().ToString(),
+            attributes = new { eventId = Guid.NewGuid(), name, sortOrder = index }
+        })
+    };
 
     private IRenderedComponent<GroupList> RenderPage(HttpMessageHandler eventHandler, HttpMessageHandler groupHandler)
     {

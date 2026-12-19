@@ -26,6 +26,28 @@ public class GroupManagementScenarios : E2ETestBase
             await ExpectGroupAddedAsync();
         });
 
+    [Fact(DisplayName = "Given an Event, when an Admin adds Den 2 then Den 1, then the list shows them in that order, and still does after a reload")]
+    public async Task GivenAnEvent_WhenAnAdminAddsDen2ThenDen1_ThenTheListShowsThemInThatOrderAndStillDoesAfterAReload() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("Group Order Host");
+
+            await Page.GotoAsync(GroupsUrl(eventId));
+            await Expect(Page.GetByText("No Groups yet")).ToBeVisibleAsync(InteractiveVisible());
+
+            await AddGroupAsync("Den 2");
+            await ExpectGroupAddedAsync();
+            await AddGroupAsync("Den 1");
+            await Expect(Page.GetByText("2 GROUPS")).ToBeVisibleAsync(InteractiveVisible());
+
+            await ExpectGroupListAsync(["Den 2", "Den 1"]);
+
+            await Page.ReloadAsync();
+
+            await ExpectGroupListAsync(["Den 2", "Den 1"]);
+        });
+
     [Fact(DisplayName = "Given an Event with a Group, when an Admin adds the same name in a different case, then they are told it already exists")]
     public async Task GivenAnEventWithAGroup_WhenAnAdminAddsTheSameNameInADifferentCase_ThenTheyAreToldItAlreadyExists() =>
         await RunAsync(async () =>
@@ -44,8 +66,8 @@ public class GroupManagementScenarios : E2ETestBase
             await Expect(Page.Locator("#Name")).ToHaveValueAsync("den 4");
         });
 
-    [Fact(DisplayName = "Given a Director assigned to an Event, when they add a Group, then it is confirmed")]
-    public async Task GivenADirectorAssignedToAnEvent_WhenTheyAddAGroup_ThenItIsConfirmed() =>
+    [Fact(DisplayName = "Given a Director assigned to an Event, when they add a Group, then it is confirmed and listed")]
+    public async Task GivenADirectorAssignedToAnEvent_WhenTheyAddAGroup_ThenItIsConfirmedAndListed() =>
         await RunAsync(async () =>
         {
             await SignInAsAdminAsync();
@@ -58,6 +80,7 @@ public class GroupManagementScenarios : E2ETestBase
             await AddGroupAsync("Webelos Patrol");
 
             await ExpectGroupAddedAsync();
+            await ExpectGroupListAsync(["Webelos Patrol"]);
         });
 
     [Fact(DisplayName = "Given a Director not assigned to an Event, when navigating directly to its Groups, then they are denied")]
@@ -88,6 +111,11 @@ public class GroupManagementScenarios : E2ETestBase
         await Expect(Page.GetByText("Group added").First).ToBeVisibleAsync(InteractiveVisible());
         await Expect(Page.Locator("#Name")).ToHaveValueAsync(string.Empty, InteractiveValue());
     }
+
+    /// <remarks>Scoped to the list's own label, so the site's navigation lists can't be mistaken for Groups.</remarks>
+    private async Task ExpectGroupListAsync(string[] names) =>
+        await Expect(Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Groups" }).GetByRole(AriaRole.Listitem))
+            .ToHaveTextAsync(names, new LocatorAssertionsToHaveTextOptions { Timeout = InteractiveTimeoutMs });
 
     private string GroupsUrl(Guid eventId) => new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/groups").ToString();
 
