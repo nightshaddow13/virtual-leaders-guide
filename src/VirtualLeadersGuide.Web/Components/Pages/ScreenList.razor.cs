@@ -9,7 +9,7 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 /// <remarks>
 /// Wireframe 7b (P7-6, #150): a read-only list of every Tab and Sub Tab with one action per row. Tabs and Sub Tabs
 /// aren't authored on their own (ADR-0072), so this is where a Round Robin is started - "+ Round Robin" opens
-/// <see cref="CreateRoundRobinDialog"/>, "Open Round Robin" goes to <see cref="RoundRobinDetail"/>. Access is
+/// <see cref="RoundRobinTimingDialog"/>, "Open Round Robin" goes to <see cref="RoundRobinDetail"/>. Access is
 /// <see cref="EventPageGate"/>'s job; the screens are read alongside it and only shown once it clears the viewer.
 /// </remarks>
 public partial class ScreenList
@@ -57,13 +57,13 @@ public partial class ScreenList
             ? $"New Round Robin on {row.TabName} › {row.Name}"
             : $"New Round Robin on {row.Name}";
 
-        dynamic? result = await DialogService.OpenAsync<CreateRoundRobinDialog>(
+        dynamic? result = await DialogService.OpenAsync<RoundRobinTimingDialog>(
             title,
             new Dictionary<string, object?>
             {
-                [nameof(CreateRoundRobinDialog.Screen)] = row,
-                [nameof(CreateRoundRobinDialog.EventStartsAt)] = eventDto.StartsAt,
-                [nameof(CreateRoundRobinDialog.EventEndsAt)] = eventDto.EndsAt
+                [nameof(RoundRobinTimingDialog.Screen)] = row,
+                [nameof(RoundRobinTimingDialog.EventStartsAt)] = eventDto.StartsAt,
+                [nameof(RoundRobinTimingDialog.EventEndsAt)] = eventDto.EndsAt
             },
             new DialogOptions { Width = "520px", CloseDialogOnOverlayClick = false });
 

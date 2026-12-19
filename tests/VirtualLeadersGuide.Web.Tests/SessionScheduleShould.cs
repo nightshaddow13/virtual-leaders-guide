@@ -82,4 +82,44 @@ public class SessionScheduleShould
     [Fact]
     public void FormatADateAndTimeInTheViewersZone_ForDateAndTime() =>
         Assert.Equal("Jun 14, 2:00 PM", SessionSchedule.DateAndTime(new DateTimeOffset(2026, 6, 14, 14, 0, 0, TimeSpan.Zero), TimeZoneInfo.Utc));
+
+    private static RoundRobinDto Saved(int sessionCount = 4) => new()
+    {
+        Id = Guid.NewGuid(), TabId = Guid.NewGuid(), StartsAt = Nine, SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = sessionCount
+    };
+
+    [Fact]
+    public void NameTheOneRemovedSessionAndItsStart_ForReductionWarning() =>
+        Assert.Equal(
+            "Going from 4 sessions to 3 removes Session 4 (11:15) from the rotation.",
+            SessionSchedule.ReductionWarning(Saved(), 3, TimeZoneInfo.Utc));
+
+    [Fact]
+    public void NameTheRangeOfRemovedSessionsAndTheFirstStart_ForReductionWarning() =>
+        Assert.Equal(
+            "Going from 4 sessions to 2 removes Sessions 3–4 (from 10:30) from the rotation.",
+            SessionSchedule.ReductionWarning(Saved(), 2, TimeZoneInfo.Utc));
+
+    [Fact]
+    public void SaySessionInTheSingular_WhenOneRemains_ForReductionWarning() =>
+        Assert.Equal(
+            "Going from 2 sessions to 1 session removes Session 2 (9:45) from the rotation.",
+            SessionSchedule.ReductionWarning(Saved(2), 1, TimeZoneInfo.Utc));
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void ReturnNothing_WhenTheCountIsNotLower_ForReductionWarning(int newCount) =>
+        Assert.Null(SessionSchedule.ReductionWarning(Saved(), newCount, TimeZoneInfo.Utc));
+
+    [Fact]
+    public void ReadTheStartInTheViewersZone_ForReductionWarning()
+    {
+        TimeZoneInfo chicago = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
+
+        Assert.Equal(
+            "Going from 4 sessions to 3 removes Session 4 (6:15) from the rotation.",
+            SessionSchedule.ReductionWarning(Saved(), 3, chicago));
+    }
 }

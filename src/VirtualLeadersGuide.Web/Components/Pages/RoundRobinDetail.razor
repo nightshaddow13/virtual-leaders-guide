@@ -41,9 +41,12 @@
                 <RadzenBreadCrumbItem Text="@screenName.ToUpperInvariant()" />
             </RadzenBreadCrumb>
 
-            <div style="margin-block-end: 1rem;">
-                <h1>@roundRobin!.Title</h1>
-                <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone)</RadzenText>
+            <div class="rrd-header">
+                <div>
+                    <h1>@roundRobin!.Title</h1>
+                    <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone)</RadzenText>
+                </div>
+                <RadzenButton Text="Edit name &amp; timing" ButtonStyle="ButtonStyle.Light" Click="@(() => EditTimingAsync(gate.Event))" />
             </div>
 
             <RadzenCard Variant="Variant.Outlined">
