@@ -54,15 +54,17 @@
             return '/';
         }
 
+        // Rebuilt from the parsed URL rather than passed through, so only a same-origin path can come out.
         try {
-            if (new URL(value, window.location.origin).origin !== window.location.origin) {
+            var parsed = new URL(value, window.location.origin);
+            if (parsed.origin !== window.location.origin) {
                 return '/';
             }
+
+            return parsed.pathname + parsed.search + parsed.hash;
         } catch (e) {
             return '/';
         }
-
-        return value;
     }
 
     function goOn() {

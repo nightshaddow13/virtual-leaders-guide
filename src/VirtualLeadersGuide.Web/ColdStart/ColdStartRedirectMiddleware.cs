@@ -28,7 +28,7 @@ public sealed class ColdStartRedirectMiddleware(RequestDelegate next, ILogger<Co
             && !context.RequestAborted.IsCancellationRequested
             && ColdStartClassifier.IsColdStart(ex))
         {
-            logger.LogWarning(ex, "Cold start suspected on {Path}; redirecting to the waking-up page.", context.Request.Path);
+            logger.LogWarning(ex, "Cold start suspected; redirecting to the waking-up page.");
 
             string returnUrl = $"{context.Request.PathBase}{context.Request.Path}{context.Request.QueryString}";
             string requestId = Activity.Current?.Id ?? context.TraceIdentifier;
