@@ -83,10 +83,7 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             }
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/groups");
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
-        request.Content = JsonContent.Create(body, options: JsonOptions);
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
+        using HttpRequestMessage request = NewWriteRequest(HttpMethod.Post, "/api/groups", body);
 
         using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
@@ -106,6 +103,66 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
                     $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
                     new HttpRequestException(response.ReasonPhrase));
         }
+    }
+
+    /// <summary>Renames a Group (P7-4, #148).</summary>
+    /// <param name="id">The Group to rename.</param>
+    /// <param name="name">The new display Name; trimmed before it is sent.</param>
+    /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
+    /// <returns>
+    /// The outcome and, on <see cref="GroupWriteOutcome.Invalid"/>, the JSON:API error pointers that say which field was
+    /// rejected; empty otherwise. <see cref="GroupWriteOutcome.NotFound"/> means the Group no longer exists.
+    /// </returns>
+    /// <remarks>
+    /// Sends only <c>name</c>: <c>eventId</c> is permanent and <c>sortOrder</c> is server-assigned, and sending either is
+    /// a 422. Sends the trimmed name, and Api changes nothing else, so the stored name is the one sent and there is no
+    /// read-back after a 204. A 200, which Api gives when it changed something the caller didn't send, is a success too.
+    /// </remarks>
+    /// <exception cref="GroupDataUnavailableException">Api is unreachable or answered with an unexpected status.</exception>
+    public async Task<(GroupWriteOutcome Outcome, IReadOnlyList<string> Pointers)> RenameAsync(
+        Guid id, string name, CancellationToken cancellationToken)
+    {
+        var body = new GroupDocument
+        {
+            Data = new GroupResourceObject
+            {
+                Type = "groups",
+                Id = id.ToString(),
+                Attributes = new GroupAttributesDto { Name = name.Trim() }
+            }
+        };
+
+        using HttpRequestMessage request = NewWriteRequest(HttpMethod.Patch, $"/api/groups/{id}", body);
+
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Forbidden:
+                return (GroupWriteOutcome.Forbidden, []);
+            case HttpStatusCode.NotFound:
+                return (GroupWriteOutcome.NotFound, []);
+            case HttpStatusCode.Conflict:
+                return (GroupWriteOutcome.Conflict, []);
+            case HttpStatusCode.UnprocessableEntity:
+                return (GroupWriteOutcome.Invalid, await ReadErrorPointersAsync(response, cancellationToken));
+            case HttpStatusCode.OK:
+            case HttpStatusCode.NoContent:
+                return (GroupWriteOutcome.Success, []);
+            default:
+                throw new GroupDataUnavailableException(
+                    $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
+                    new HttpRequestException(response.ReasonPhrase));
+        }
+    }
+
+    private static HttpRequestMessage NewWriteRequest(HttpMethod method, string path, GroupDocument body)
+    {
+        var request = new HttpRequestMessage(method, path);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
+        request.Content = JsonContent.Create(body, options: JsonOptions);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
+        return request;
     }
 
     /// <remarks>Lets <see cref="AuthorizationDataUnavailableException"/> through unchanged, as <c>ApiActivityClient</c> does.</remarks>

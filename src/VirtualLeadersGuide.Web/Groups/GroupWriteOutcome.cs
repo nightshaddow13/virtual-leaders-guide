@@ -9,6 +9,9 @@ public enum GroupWriteOutcome
     /// <summary>The caller isn't an Admin or a Director assigned to the Event (ADR-0082).</summary>
     Forbidden,
 
+    /// <summary>The Group being changed no longer exists, e.g. it was deleted since the page loaded.</summary>
+    NotFound,
+
     /// <summary>Another Group on the Event already has this Name, ignoring case.</summary>
     Conflict,
 

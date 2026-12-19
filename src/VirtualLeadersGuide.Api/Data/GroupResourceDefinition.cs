@@ -13,8 +13,9 @@ using VirtualLeadersGuide.Api.Authorization;
 namespace VirtualLeadersGuide.Api.Data;
 
 /// <summary>
-/// Enforces Admin/assigned-Director scoping on <c>/api/groups</c> (P7-2, #146; ADR-0082), and on create checks
-/// the Event exists, checks the Name is free on it, and puts the new Group last.
+/// Enforces Admin/assigned-Director scoping on <c>/api/groups</c> (P7-2, #146; ADR-0082), checks the Name is free
+/// on the Event when a Group is created or renamed (P7-4, #148), and on create also checks the Event exists and
+/// puts the new Group last.
 /// </summary>
 /// <remarks>
 /// The same shape as <see cref="ActivityResourceDefinition"/>: a collection request is narrowed to the caller's
@@ -92,8 +93,10 @@ public sealed class GroupResourceDefinition : JsonApiResourceDefinition<Group, G
     /// <inheritdoc/>
     /// <remarks>
     /// Update and delete authorize against the stored <see cref="Group.EventId"/> - on delete JsonApiDotNetCore
-    /// passes a resource with only its Id set. On create, authorization runs before the existence and Name
-    /// checks, so a caller without access learns neither whether the Event exists nor what its Groups are called.
+    /// passes a resource with only its Id set. Authorization runs before the existence and Name checks, so a caller
+    /// without access learns neither whether the Event exists nor what its Groups are called.
+    /// On update the resource is the stored Group with the patched attributes applied, so its
+    /// <see cref="Group.EventId"/> is the stored one - a PATCH body carries none.
     /// </remarks>
     public override async Task OnWritingAsync(
         Group resource, WriteOperationKind writeOperation, CancellationToken cancellationToken)
@@ -116,7 +119,15 @@ public sealed class GroupResourceDefinition : JsonApiResourceDefinition<Group, G
         if (writeOperation == WriteOperationKind.CreateResource)
         {
             await ValidateEventExistsAsync(resource.EventId, cancellationToken);
+        }
+
+        if (writeOperation is WriteOperationKind.CreateResource or WriteOperationKind.UpdateResource)
+        {
             await CheckForConflictsAsync(resource, cancellationToken);
+        }
+
+        if (writeOperation == WriteOperationKind.CreateResource)
+        {
             resource.SortOrder = await NextSortOrderAsync(resource.EventId, cancellationToken);
         }
 
@@ -144,7 +155,10 @@ public sealed class GroupResourceDefinition : JsonApiResourceDefinition<Group, G
     /// <remarks>
     /// A pre-check ahead of <c>IX_Groups_EventId_Name</c>, for the reasons
     /// <see cref="FacilityTypeResourceDefinition"/>'s identical check gives. Compares case-insensitively to match
-    /// SQL Server's default collation, since SQLite's is case-sensitive (ADR-0014). Two concurrent adds can
+    /// SQL Server's default collation, since SQLite's is case-sensitive (ADR-0014). Runs on rename as well as create
+    /// (P7-4, #148): without it a rename to another Group's name in a different case passes here and fails on the
+    /// index as a 500. The Group's own id is excluded, so changing only the case of its own name is allowed.
+    /// Two concurrent adds can
     /// still both pass this check: the loser then hits the unique index and surfaces as a 500, and
     /// <see cref="NextSortOrderAsync"/> can hand both the same position. Accepted, the same gap
     /// <see cref="FacilityTypeResourceDefinition"/> accepts, since Groups are named by one Director at a time.
