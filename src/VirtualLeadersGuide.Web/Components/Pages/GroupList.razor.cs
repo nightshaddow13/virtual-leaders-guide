@@ -10,7 +10,10 @@ using VirtualLeadersGuide.Web.Groups;
 
 namespace VirtualLeadersGuide.Web.Components.Pages;
 
-/// <summary>An Event's Groups screen (wireframe 7a). Adds a Group (P7-2, #146); listing them is P7-3 (#147).</summary>
+/// <summary>
+/// An Event's Groups screen (wireframe 7a). Adds a Group (P7-2, #146) and lists the Event's Groups in the order
+/// they were added (P7-3, #147). Renaming and deleting them are P7-4 (#148) and P7-5 (#149).
+/// </summary>
 public partial class GroupList
 {
     [Inject]
@@ -43,10 +46,25 @@ public partial class GroupList
     private string? addErrorMessage;
     private bool isSaving;
     private bool focusNameAfterRender;
+    private List<GroupDto> groups = [];
 
     private const string GenericAddError = "Something went wrong adding this Group. Try again.";
+    private const string SharedByCaption = "SHARED BY EVERY ROUND ROBIN ON THIS EVENT";
 
-    /// <remarks>Gates on <see cref="ApiEventClient.GetEventAsync"/>: the route carries only an <see cref="EventId"/>, so that is the entire access check.</remarks>
+    /// <summary>The caption under the title: how many Groups there are, then who shares them. The count is left out at none, where the empty state already says so.</summary>
+    private string CaptionText => groups.Count switch
+    {
+        0 => SharedByCaption,
+        1 => $"1 GROUP · {SharedByCaption}",
+        _ => $"{groups.Count} GROUPS · {SharedByCaption}"
+    };
+
+    /// <remarks>
+    /// Gates on <see cref="ApiEventClient.GetEventAsync"/>: the route carries only an <see cref="EventId"/>, so that is the
+    /// access check. Api narrows a Groups collection read to the caller's assigned Events, so an unassigned caller gets an
+    /// empty list there rather than a 403, and it is the Event read that denies them. A Forbidden from the Groups read is
+    /// still Denied, and a failure there is Unavailable, rather than showing the add form beside a list in an unknown state.
+    /// </remarks>
     protected override async Task OnParametersSetAsync()
     {
         if (AuthenticationStateTask is null)
@@ -81,7 +99,26 @@ public partial class GroupList
             return;
         }
 
+        GroupReadOutcome groupsOutcome;
+        IReadOnlyList<GroupDto> loadedGroups;
+        try
+        {
+            (groupsOutcome, loadedGroups) = await GroupClient.ListAsync(EventId, CancellationToken.None);
+        }
+        catch (GroupDataUnavailableException)
+        {
+            state = PageState.Unavailable;
+            return;
+        }
+
+        if (groupsOutcome != GroupReadOutcome.Success)
+        {
+            state = PageState.Denied;
+            return;
+        }
+
         eventName = eventDto.Name;
+        groups = [.. loadedGroups];
         ResetForm();
         state = PageState.Ready;
     }
@@ -110,7 +147,11 @@ public partial class GroupList
         editContext.NotifyFieldChanged(FieldIdentifier.Create(() => model.Name));
     }
 
-    /// <remarks>The field stays editable while the request is in flight, so <see cref="isSaving"/> also guards against Enter submitting twice.</remarks>
+    /// <remarks>
+    /// The field stays editable while the request is in flight, so <see cref="isSaving"/> also guards against Enter submitting twice.
+    /// On success the created Group is appended rather than the list refetched: Api puts a new Group last, so the
+    /// result is the list a refetch would return.
+    /// </remarks>
     private async Task AddAsync()
     {
         if (isSaving)
@@ -124,10 +165,11 @@ public partial class GroupList
 
         try
         {
-            (GroupWriteOutcome outcome, _, IReadOnlyList<string> pointers) = await GroupClient.CreateAsync(EventId, name, CancellationToken.None);
+            (GroupWriteOutcome outcome, GroupDto? created, IReadOnlyList<string> pointers) = await GroupClient.CreateAsync(EventId, name, CancellationToken.None);
             switch (outcome)
             {
                 case GroupWriteOutcome.Success:
+                    groups.Add(created!);
                     NotificationService.Notify(NotificationSeverity.Success, "Group added");
                     ResetForm();
                     focusNameAfterRender = true;

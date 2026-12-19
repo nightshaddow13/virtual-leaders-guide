@@ -27,6 +27,13 @@ internal sealed class GroupAttributesDto
     public int? SortOrder { get; init; }
 }
 
+/// <summary>A JSON:API collection document carrying Groups.</summary>
+internal sealed class GroupCollectionDocument
+{
+    /// <summary>The Group resource objects this document carries.</summary>
+    public required List<GroupResourceObject> Data { get; init; }
+}
+
 /// <summary>A single-resource JSON:API document carrying a Group.</summary>
 internal sealed class GroupDocument
 {

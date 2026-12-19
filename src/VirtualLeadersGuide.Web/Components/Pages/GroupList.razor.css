@@ -33,3 +33,51 @@
     margin-block: 0.375rem 0;
     max-width: 36rem;
 }
+
+/* The Event's Groups, in the order they were added (P7-3, #147; wireframe 7a). */
+
+.grp-list {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    max-width: 36rem;
+    border: 1px solid var(--vlg-line);
+    border-radius: var(--vlg-radius);
+    overflow: hidden;
+    background: var(--vlg-surface);
+}
+
+.grp-row {
+    padding: 0.5625rem 0.6875rem;
+    font-size: 0.78rem;
+    color: var(--vlg-ink);
+}
+
+.grp-row + .grp-row {
+    border-top: 1px solid var(--vlg-line);
+}
+
+.grp-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    margin-block-start: 1rem;
+    max-width: 36rem;
+    padding: 1.1rem 0.9rem;
+    text-align: center;
+    border: 1px dashed var(--vlg-line);
+    border-radius: var(--vlg-radius-lg);
+    background: var(--vlg-canvas);
+}
+
+.grp-empty-title {
+    font-size: 0.78rem;
+    color: var(--vlg-ink);
+}
+
+.grp-empty-text {
+    font-size: 0.7rem;
+    line-height: 1.55;
+    color: var(--vlg-ink-muted);
+}
