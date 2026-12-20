@@ -217,4 +217,9 @@
 
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncMotionPreference);
     syncMotionPreference();
+
+    // waking-up.html?play=1 opens straight into the game. Not under reduced motion: the Play button stays the way in.
+    if (new URLSearchParams(window.location.search).has('play') && !scene.reduceMotion) {
+        start();
+    }
 })();

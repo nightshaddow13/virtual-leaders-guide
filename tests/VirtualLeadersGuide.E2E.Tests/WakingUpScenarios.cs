@@ -51,6 +51,28 @@ public class WakingUpScenarios : E2ETestBase
                 new Uri(Fixture.WebBaseUrl, "Account/Login").ToString(), InteractiveUrl());
         });
 
+    [Fact(DisplayName = "Given the play parameter, when opening the page, then the game starts without a key press")]
+    public async Task GivenThePlayParameter_WhenOpeningThePage_ThenTheGameStartsWithoutAKeyPress() =>
+        await RunAsync(async () =>
+        {
+            await RouteReadyAsync();
+            await Page.GotoAsync(WakingUpUrl("/Account/Login") + "&play=1");
+
+            await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "game");
+        });
+
+    [Fact(DisplayName = "Given reduced motion and the play parameter, when opening the page, then the game waits for Play")]
+    public async Task GivenReducedMotionAndThePlayParameter_WhenOpeningThePage_ThenTheGameWaitsForPlay() =>
+        await RunAsync(async () =>
+        {
+            await Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce });
+            await RouteReadyAsync();
+            await Page.GotoAsync(WakingUpUrl("/") + "&play=1");
+
+            await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "ambience");
+            await Expect(Page.Locator("#play")).ToBeVisibleAsync();
+        });
+
     [Fact(DisplayName = "Given reduced motion, when pressing a key, then the game does not start until Play is chosen")]
     public async Task GivenReducedMotion_WhenPressingAKey_ThenTheGameDoesNotStartUntilPlayIsChosen() =>
         await RunAsync(async () =>
