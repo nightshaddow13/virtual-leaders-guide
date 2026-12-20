@@ -104,6 +104,26 @@ public class GroupRowShould : BunitContext
     }
 
     [Fact]
+    public async Task IgnoreCancelAndEscape_WhileASaveIsInFlight_ForCancelAsync()
+    {
+        var release = new TaskCompletionSource<HttpResponseMessage>();
+        IRenderedComponent<GroupRow> cut = RenderRow(new HeldHttpMessageHandler(release.Task));
+        cut.Find("input").Input("Den 5");
+
+        Task submitted = cut.Find("form").TriggerEventAsync("onsubmit", EventArgs.Empty);
+        cut.Find("input").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Equal(0, ended);
+        Assert.True(cut.FindAll("button").Single(button => button.TextContent == "Cancel").HasAttribute("disabled"));
+
+        release.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+        await submitted;
+
+        Assert.Equal("Den 5", renamed?.Name);
+        Assert.Equal(1, ended);
+    }
+
+    [Fact]
     public void IgnoreOtherKeys_WhenTyping_ForOnKeyDown()
     {
         IRenderedComponent<GroupRow> cut = RenderRow(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent));
@@ -274,6 +294,13 @@ public class GroupRowShould : BunitContext
 
         Assert.Equal(1, denied);
         Assert.Null(renamed);
+    }
+
+    /// <remarks>Answers with <paramref name="response"/> whenever it completes, so a test can act while a request is in flight.</remarks>
+    private sealed class HeldHttpMessageHandler(Task<HttpResponseMessage> response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            response;
     }
 
     private static void Save(IRenderedComponent<GroupRow> cut, string name)

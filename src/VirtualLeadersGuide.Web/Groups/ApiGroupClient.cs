@@ -83,26 +83,7 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             }
         };
 
-        using HttpRequestMessage request = NewWriteRequest(HttpMethod.Post, "/api/groups", body);
-
-        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
-
-        switch (response.StatusCode)
-        {
-            case HttpStatusCode.Forbidden:
-                return (GroupWriteOutcome.Forbidden, null, []);
-            case HttpStatusCode.Conflict:
-                return (GroupWriteOutcome.Conflict, null, []);
-            case HttpStatusCode.UnprocessableEntity:
-                return (GroupWriteOutcome.Invalid, null, await ReadErrorPointersAsync(response, cancellationToken));
-            case HttpStatusCode.Created:
-                GroupDocument created = (await response.Content.ReadFromJsonAsync<GroupDocument>(JsonOptions, cancellationToken))!;
-                return (GroupWriteOutcome.Success, ToDto(created.Data), []);
-            default:
-                throw new GroupDataUnavailableException(
-                    $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                    new HttpRequestException(response.ReasonPhrase));
-        }
+        return await WriteAsync(HttpMethod.Post, "/api/groups", body, cancellationToken);
     }
 
     /// <summary>Renames a Group (P7-4, #148).</summary>
@@ -132,37 +113,47 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             }
         };
 
-        using HttpRequestMessage request = NewWriteRequest(HttpMethod.Patch, $"/api/groups/{id}", body);
+        (GroupWriteOutcome outcome, _, IReadOnlyList<string> pointers) =
+            await WriteAsync(HttpMethod.Patch, $"/api/groups/{id}", body, cancellationToken);
+        return (outcome, pointers);
+    }
+
+    /// <summary>Sends a write and maps the status Api answered with, for <see cref="CreateAsync"/> and <see cref="RenameAsync"/> alike.</summary>
+    /// <remarks>
+    /// A 201 carries the created Group; a 200 or 204 (a rename) carries none the caller needs, so the Group is
+    /// <see langword="null"/> there as it is for every non-success outcome.
+    /// </remarks>
+    private async Task<(GroupWriteOutcome Outcome, GroupDto? Group, IReadOnlyList<string> Pointers)> WriteAsync(
+        HttpMethod method, string path, GroupDocument body, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
+        request.Content = JsonContent.Create(body, options: JsonOptions);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
 
         using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
         switch (response.StatusCode)
         {
             case HttpStatusCode.Forbidden:
-                return (GroupWriteOutcome.Forbidden, []);
+                return (GroupWriteOutcome.Forbidden, null, []);
             case HttpStatusCode.NotFound:
-                return (GroupWriteOutcome.NotFound, []);
+                return (GroupWriteOutcome.NotFound, null, []);
             case HttpStatusCode.Conflict:
-                return (GroupWriteOutcome.Conflict, []);
+                return (GroupWriteOutcome.Conflict, null, []);
             case HttpStatusCode.UnprocessableEntity:
-                return (GroupWriteOutcome.Invalid, await ReadErrorPointersAsync(response, cancellationToken));
+                return (GroupWriteOutcome.Invalid, null, await ReadErrorPointersAsync(response, cancellationToken));
+            case HttpStatusCode.Created:
+                GroupDocument created = (await response.Content.ReadFromJsonAsync<GroupDocument>(JsonOptions, cancellationToken))!;
+                return (GroupWriteOutcome.Success, ToDto(created.Data), []);
             case HttpStatusCode.OK:
             case HttpStatusCode.NoContent:
-                return (GroupWriteOutcome.Success, []);
+                return (GroupWriteOutcome.Success, null, []);
             default:
                 throw new GroupDataUnavailableException(
                     $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",
                     new HttpRequestException(response.ReasonPhrase));
         }
-    }
-
-    private static HttpRequestMessage NewWriteRequest(HttpMethod method, string path, GroupDocument body)
-    {
-        var request = new HttpRequestMessage(method, path);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
-        request.Content = JsonContent.Create(body, options: JsonOptions);
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
-        return request;
     }
 
     /// <remarks>Lets <see cref="AuthorizationDataUnavailableException"/> through unchanged, as <c>ApiActivityClient</c> does.</remarks>

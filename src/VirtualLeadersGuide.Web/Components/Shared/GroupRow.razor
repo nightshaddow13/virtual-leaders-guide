@@ -11,7 +11,7 @@
                                     autocomplete="off" />
                 <RadzenButton Text="Save" ButtonType="ButtonType.Submit" Size="ButtonSize.Small" Disabled="@isSaving" />
                 <RadzenButton Text="Cancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text"
-                              Size="ButtonSize.Small" Click="CancelAsync" />
+                              Size="ButtonSize.Small" Disabled="@isSaving" Click="CancelAsync" />
             </div>
             <ValidationMessage For="@(() => model.Name)" class="rz-messages-error grp-rename-error" />
             @if (errorMessage is not null)

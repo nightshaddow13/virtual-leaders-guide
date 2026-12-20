@@ -129,8 +129,17 @@ public partial class GroupRow : IAsyncDisposable
         }
     }
 
+    /// <remarks>
+    /// Does nothing while a save is in flight, as the Save button doesn't: closing the editor then would drop a
+    /// failure's message, or let the rename land after the person pressed Cancel.
+    /// </remarks>
     private async Task CancelAsync()
     {
+        if (isSaving)
+        {
+            return;
+        }
+
         focusButtonAfterRender = true;
         await OnEditEnded.InvokeAsync();
     }
