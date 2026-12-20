@@ -111,7 +111,8 @@
 
         ctx.fillStyle = palette.ground;
         ctx.fillRect(0, ground, W, H - ground);
-        ctx.fillStyle = palette.sky;
+        ctx.fillStyle = palette.rule;
+        ctx.fillRect(0, ground, W, 3);
         for (var x = -run.offset; x < W; x += 40) {
             ctx.fillRect(x, ground + 14, 16, 3);
         }

@@ -10,7 +10,7 @@
 
     var palette = {};
     var TOKENS = {
-        sky: '--vlg-canvas-sunk', ground: '--vlg-line-strong', tree: '--vlg-pine', tent: '--vlg-clay',
+        sky: '--vlg-canvas-sunk', ground: '--vlg-surface-raised', rule: '--vlg-line-strong', tree: '--vlg-pine', tent: '--vlg-clay',
         fire: '--vlg-campfire', flame: '--vlg-amber', smoke: '--vlg-ink-faint', star: '--vlg-ink-muted',
         moon: '--vlg-amber', ink: '--vlg-ink-strong', accent: '--vlg-moss'
     };
@@ -97,6 +97,8 @@
     function drawGround() {
         ctx.fillStyle = palette.ground;
         ctx.fillRect(0, GROUND, W, H - GROUND);
+        ctx.fillStyle = palette.rule;
+        ctx.fillRect(0, GROUND, W, 3);
     }
 
     function drawFire(t) {

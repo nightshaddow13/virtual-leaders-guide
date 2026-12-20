@@ -99,6 +99,7 @@
 
     function ready() {
         state.ready = true;
+        el.countdown.textContent = 'Camp is ready.';
         clearTimeout(pollTimer);
         clearInterval(tickTimer);
 
