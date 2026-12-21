@@ -15,7 +15,7 @@ namespace VirtualLeadersGuide.Api.Authorization;
 /// here - the same reason <see cref="InfoPageAccessPolicy"/> is its own type rather than reusing
 /// <see cref="EventAccessPolicy"/> directly.
 /// </remarks>
-public sealed class ActivityAccessPolicy
+public sealed class ActivityAccessPolicy : IEventReadPolicy
 {
     private readonly EventAccessPolicy _eventPolicy;
 
@@ -23,13 +23,13 @@ public sealed class ActivityAccessPolicy
     /// <param name="user">The authenticated caller, as populated from the internal JWT (ADR-0007).</param>
     public ActivityAccessPolicy(ClaimsPrincipal user) => _eventPolicy = new EventAccessPolicy(user);
 
-    /// <summary>Whether this caller may read every Activity, not just ones on an assigned Event.</summary>
+    /// <inheritdoc/>
     public bool IsAdmin => _eventPolicy.IsAdmin;
 
-    /// <summary>The Event ids a Director claim assigns this caller to - empty for an Admin or a bare User.</summary>
+    /// <inheritdoc/>
     public IReadOnlySet<Guid> AssignedEventIds => _eventPolicy.AssignedEventIds;
 
-    /// <summary>Whether this caller may read an Activity on the Event identified by <paramref name="eventId"/>.</summary>
+    /// <inheritdoc/>
     public bool CanRead(Guid eventId) => _eventPolicy.CanRead(eventId);
 
     /// <summary>

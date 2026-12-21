@@ -665,6 +665,29 @@ public class PlacementsResourceShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReapASectionAndItsStationRow_WhenItsOnlyPlacementIsRemoved_ForDelete()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Activity activity = await _factory.CreateActivityAsync(@event.Id);
+        Tab tab = await _factory.CreateTabAsync(@event.Id);
+        Section section = await _factory.CreateSectionUnderTabAsync(@event.Id, tab.Id);
+        ActivityPlacement removed = await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, tab.Id, sectionId: section.Id);
+        await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, tab.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(@event.Id, tab.Id);
+        await _factory.CreateRoundRobinStationAsync(@event.Id, roundRobin.Id, section.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/placements/{removed.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Assert.False(await db.Sections.AnyAsync(s => s.Id == section.Id));
+        Assert.False(await db.RoundRobinStations.AnyAsync());
+        Assert.True(await db.RoundRobins.AnyAsync(r => r.Id == roundRobin.Id));
+    }
+
+    [Fact]
     public async Task RejectWithForbidden_WhenAnUnassignedDirectorDeletesAPlacement_ForDelete()
     {
         Event @event = await _factory.CreateEventAsync();

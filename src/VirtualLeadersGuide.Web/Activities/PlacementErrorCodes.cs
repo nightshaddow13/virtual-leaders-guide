@@ -20,4 +20,7 @@ internal static class PlacementErrorCodes
 
     /// <summary>A Round Robin was created on a screen that already has one (P7-6, #150).</summary>
     public const string RoundRobinExists = "round-robin-exists";
+
+    /// <summary>A Section was added as a Station of a Round Robin it already takes part in (P7-9, #153).</summary>
+    public const string StationDuplicate = "station-duplicate";
 }

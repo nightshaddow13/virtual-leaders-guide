@@ -32,6 +32,11 @@ namespace VirtualLeadersGuide.Api.Data;
 /// <c>ActivitiesResourceShould</c> / <c>InfoPagePlacementsResourceShould</c> / <c>PlacementTreeModelShould</c>)
 /// in step.
 /// </para>
+/// <para>
+/// A reaped Section's <see cref="RoundRobinStation"/> rows need no code here: their <c>SectionId</c> foreign key
+/// cascades, so the database deletes them with the Section (P7-9, #153; ADR-0064's amendment). Turning the Stops
+/// that named it into Free Time is P7-17's (#161).
+/// </para>
 /// </remarks>
 public sealed class TierReaper(VirtualLeadersGuideDbContext dbContext)
 {

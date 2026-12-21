@@ -1,10 +1,8 @@
-using System.Collections.Immutable;
 using JsonApiDotNetCore.Configuration;
 using JsonApiDotNetCore.Errors;
 using JsonApiDotNetCore.Middleware;
 using JsonApiDotNetCore.Queries.Expressions;
 using JsonApiDotNetCore.Resources;
-using JsonApiDotNetCore.Resources.Annotations;
 using Microsoft.EntityFrameworkCore;
 using VirtualLeadersGuide.Api.Authorization;
 
@@ -30,9 +28,6 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </remarks>
 public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<RoundRobin, Guid>
 {
-    /// <remarks>See <see cref="ActivityResourceDefinition.NoEventSentinel"/> for why this sentinel is safe.</remarks>
-    private static readonly Guid NoEventSentinel = Guid.Empty;
-
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly VirtualLeadersGuideDbContext _dbContext;
 
@@ -49,43 +44,12 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
     }
 
     /// <inheritdoc/>
-    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter)
-    {
-        var policy = CurrentPolicy();
-        if (policy.IsAdmin)
-        {
-            return existingFilter;
-        }
+    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter) =>
+        JsonApiResourceDefinitionHelpers.ScopeReadsToAssignedEvents(
+            existingFilter, CurrentPolicy(), _httpContextAccessor, nameof(RoundRobinResourceDefinition), ResourceType,
+            nameof(RoundRobin.EventId), StoredEventId, ForbiddenException);
 
-        IJsonApiRequest request = JsonApiResourceDefinitionHelpers.GetRequest(_httpContextAccessor, nameof(RoundRobinResourceDefinition));
-        if (request.PrimaryId is not null)
-        {
-            if (!policy.CanRead(StoredEventId(Guid.Parse(request.PrimaryId))))
-            {
-                throw ForbiddenException();
-            }
-
-            return existingFilter;
-        }
-
-        return JsonApiResourceDefinitionHelpers.And(existingFilter, BuildAssignedEventsFilter(policy));
-    }
-
-    private FilterExpression BuildAssignedEventsFilter(RoundRobinAccessPolicy policy)
-    {
-        AttrAttribute eventIdAttribute = ResourceType.GetAttributeByPropertyName(nameof(RoundRobin.EventId));
-        var eventIdChain = new ResourceFieldChainExpression(eventIdAttribute);
-
-        IImmutableSet<LiteralConstantExpression> constants = policy.AssignedEventIds.Count == 0
-            ? ImmutableHashSet.Create(new LiteralConstantExpression(NoEventSentinel))
-            : policy.AssignedEventIds
-                .Select(eventId => new LiteralConstantExpression(eventId))
-                .ToImmutableHashSet();
-
-        return new AnyExpression(eventIdChain, constants);
-    }
-
-    /// <remarks>A missing row resolves to <see cref="NoEventSentinel"/>, failing every non-Admin's read.</remarks>
+    /// <remarks>A missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>, failing every non-Admin's read.</remarks>
     private Guid StoredEventId(Guid roundRobinId) =>
         _dbContext.RoundRobins.AsNoTracking()
             .Where(roundRobin => roundRobin.Id == roundRobinId)
@@ -112,7 +76,7 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
     /// <paramref name="resource"/> is the tracked stored row with the request's attributes already copied over it,
     /// so the checks below see the merged values - a PATCH naming only <c>sessionCount</c> is still checked against
     /// the stored start. The Event is the stored row's, never the caller's (<see cref="RoundRobin.EventId"/> accepts
-    /// none), and a missing row resolves to <see cref="NoEventSentinel"/>: a non-Admin gets 403 and learns nothing.
+    /// none), and a missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>: a non-Admin gets 403 and learns nothing.
     /// Fit is re-checked on every save, a rename included, so a Round Robin is never saved in a state that doesn't
     /// fit its Event. The screen can't change (<see cref="RoundRobin.TabId"/> is create-only), so no screen checks run.
     /// </remarks>
@@ -130,7 +94,7 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
 
     /// <remarks>
     /// The Event comes from the Tab the caller names. A missing or unnamed Tab resolves to
-    /// <see cref="NoEventSentinel"/>: a non-Admin gets 403 and learns nothing, an Admin gets the 422. Validation
+    /// <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>: a non-Admin gets 403 and learns nothing, an Admin gets the 422. Validation
     /// then runs cheapest first - shape, ranges, fit - and the two 409s last, since they need the database.
     /// </remarks>
     private async Task CreateAsync(RoundRobin resource, CancellationToken cancellationToken)
@@ -140,10 +104,10 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
                 .Where(tab => tab.Id == named)
                 .Select(tab => tab.EventId)
                 .FirstOrDefaultAsync(cancellationToken)
-            : NoEventSentinel;
+            : JsonApiResourceDefinitionHelpers.NoEventSentinel;
         Authorize(eventId);
 
-        if (eventId == NoEventSentinel)
+        if (eventId == JsonApiResourceDefinitionHelpers.NoEventSentinel)
         {
             throw PlacementErrors.Unprocessable(
                 "Unknown Tab.", "A Round Robin needs the Tab it renders under.", "/data/attributes/tabId");

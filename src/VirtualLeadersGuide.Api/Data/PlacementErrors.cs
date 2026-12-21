@@ -28,6 +28,9 @@ public static class PlacementErrors
     /// <summary>The screen already has its one Round Robin (P7-6, #150).</summary>
     public const string RoundRobinExists = "round-robin-exists";
 
+    /// <summary>The Section is already a Station of this Round Robin (P7-9, #153).</summary>
+    public const string StationDuplicate = "station-duplicate";
+
     /// <summary>A 409 with one of this type's codes.</summary>
     /// <param name="code">The stable error code.</param>
     /// <param name="detail">Human-readable explanation.</param>

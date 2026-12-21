@@ -1,6 +1,6 @@
 ---
 status: answers the per-resource write question ADR-0031 deferred, for every Phase 7 resource at once - the same
-  call ADR-0059 made for InfoPage and ADR-0069 for Activity
+  call ADR-0059 made for InfoPage and ADR-0069 for Activity; amended by P7-9 (#153) - child resources share RoundRobinAccessPolicy
 ---
 
 # A Director may fully edit an Event's Groups and Round Robins, the same call as ADR-0059 and ADR-0069
@@ -21,3 +21,10 @@ the generation endpoint's own check (ADR-0065), cite this ADR.
 
 Deletes carry no separate carve-out, for the reason ADR-0059 gives: ADR-0045's shared confirm dialog is the
 protection against accidental loss, not an API-level role split.
+
+## Amendment (P7-9, #153)
+
+A Round Robin's child resources (`RoundRobinStations` now, `RoundRobinGroups` and `Stops` later) share
+`RoundRobinAccessPolicy` rather than each getting a near-identical class. Their rule is the Round Robin's, word for
+word: they are part of its content, and their Event is its Event. `GroupAccessPolicy` stays separate, because a
+Group belongs to the Event and not to one Round Robin.

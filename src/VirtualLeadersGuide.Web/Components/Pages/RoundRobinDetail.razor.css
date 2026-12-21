@@ -22,3 +22,24 @@
     .rrd-sessions strong {
         margin-inline-end: 0.35rem;
     }
+
+/* Stations and (P7-10) Groups sit side by side, one column on a narrow screen (wireframe 7d; P7-9, #153). */
+.rrd-participation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    align-items: start;
+    margin-block: 1rem;
+}
+
+@media (max-width: 720px) {
+    .rrd-participation {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.rrd-footnote {
+    margin-block-start: 1rem;
+    font-size: 0.7rem;
+    color: var(--vlg-ink-faint);
+}

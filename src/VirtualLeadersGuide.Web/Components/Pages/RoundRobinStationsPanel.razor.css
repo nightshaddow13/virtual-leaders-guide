@@ -1,0 +1,104 @@
+/* The Stations panel (wireframe 7d; P7-9, #153; ADR-0040). Colours come from the --vlg-* tokens so both themes follow. */
+
+.rrs-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block-end: 0.75rem;
+}
+
+    .rrs-head h2 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--vlg-ink);
+    }
+
+.rrs-summary {
+    font-size: 0.7rem;
+    color: var(--vlg-ink-faint);
+}
+
+.rrs-list {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--vlg-line);
+    border-radius: var(--vlg-radius);
+    overflow: hidden;
+}
+
+    .rrs-list li {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.45rem 0.65rem;
+    }
+
+        .rrs-list li + li {
+            border-block-start: 1px solid var(--vlg-line);
+        }
+
+.rrs-position {
+    width: 0.9rem;
+    font: 600 0.65rem ui-monospace, monospace;
+    color: var(--vlg-ink-faint);
+}
+
+.rrs-stripe {
+    align-self: stretch;
+    width: 4px;
+    border-radius: 2px;
+}
+
+.rrs-name {
+    flex: 1;
+    font-size: 0.8rem;
+    color: var(--vlg-ink);
+}
+
+.rrs-count {
+    font-size: 0.7rem;
+    color: var(--vlg-ink-faint);
+}
+
+.rrs-remove {
+    padding: 0 0.3rem;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--vlg-clay);
+    background: none;
+    border: 0;
+    border-radius: var(--vlg-radius);
+    cursor: pointer;
+}
+
+    .rrs-remove:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    .rrs-remove:focus-visible {
+        outline: 2px solid var(--vlg-focus);
+    }
+
+.rrs-add {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-end: 0.5rem;
+}
+
+::deep .rrs-select {
+    flex: 1;
+    min-width: 0;
+}
+
+.rrs-empty {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--vlg-ink-muted);
+}

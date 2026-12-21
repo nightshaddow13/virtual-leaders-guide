@@ -210,7 +210,67 @@ public class RoundRobinScenarios : E2ETestBase
             await Expect(Page.Locator(".rz-dialog .rrt-reduction")).ToHaveCountAsync(0, InteractiveCount());
         });
 
+    [Fact(DisplayName = "Given a Round Robin on a Tab with two Sections, when a Director adds both as Stations and removes one, then the other survives a reload")]
+    public async Task GivenARoundRobinOnATabWithSections_WhenADirectorAddsTwoStationsAndRemovesOne_ThenTheRemainingStationSurvivesAReload() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Stations Host");
+            string tab = Unique("Saturday");
+            string canoeing = Unique("Canoeing"), fieldGames = Unique("Field Games");
+            await CreateAndPlaceActivityAsync(eventId, tab, canoeing);
+            await CreateAndPlaceActivityAsync(eventId, tab, fieldGames);
+            await CreateRoundRobinAsync(eventId, tab);
+            await SignOutAsync();
+            await CreateAndSignInDirectorAsync(eventId);
+            await OpenScreensAsync(eventId);
+            await Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" }).ClickAsync();
+            await Expect(Page.Locator(".rrs-summary")).ToHaveTextAsync("0 of 2 Sections", InteractiveText());
+
+            await AddStationAsync(canoeing);
+            await AddStationAsync(fieldGames);
+            await Expect(Page.Locator(".rrs-summary")).ToHaveTextAsync("2 of 2 Sections", InteractiveText());
+            await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(2, InteractiveCount());
+            await Expect(Page.Locator(".rz-dropdown")).ToContainTextAsync("Every Section here is already a Station", InteractiveContainText());
+
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Remove {canoeing}" }).ClickAsync();
+            await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(1, InteractiveCount());
+
+            await Page.ReloadAsync();
+            await Expect(Page.Locator(".rrs-summary")).ToHaveTextAsync("1 of 2 Sections", InteractiveText());
+            await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(1, InteractiveCount());
+            await Expect(Page.Locator(".rrs-list")).ToContainTextAsync(fieldGames, InteractiveContainText());
+        });
+
+    [Fact(DisplayName = "Given two Tabs that each hold a Section, when a Director opens Add a Section on one Tab's Round Robin, then only that Tab's Section is offered")]
+    public async Task GivenARoundRobinOnATab_WhenTheDirectorOpensAddASection_ThenOnlyThatScreensSectionsAreOffered() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Eligible Host");
+            string tab = Unique("Saturday"), otherTab = Unique("Sunday");
+            string mine = Unique("Canoeing"), theirs = Unique("Archery");
+            await CreateAndPlaceActivityAsync(eventId, tab, mine);
+            await CreateAndPlaceActivityAsync(eventId, otherTab, theirs);
+            await CreateRoundRobinAsync(eventId, tab);
+
+            await Page.Locator(".rz-dropdown").ClickAsync();
+
+            await Expect(Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = mine })).ToBeVisibleAsync(InteractiveVisible());
+            await Expect(Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = theirs })).ToHaveCountAsync(0, InteractiveCount());
+        });
+
     private static string Unique(string label) => $"e2e-{label} {Guid.NewGuid():n}";
+
+    /// <remarks>Picks <paramref name="section"/> in the Stations panel's dropdown and adds it, then waits for it to appear in the list.</remarks>
+    private async Task AddStationAsync(string section)
+    {
+        int before = await Page.Locator(".rrs-list li").CountAsync();
+        await Page.Locator(".rz-dropdown").ClickAsync();
+        await Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = section }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Add", Exact = true }).ClickAsync();
+        await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(before + 1, InteractiveCount());
+    }
 
     /// <remarks>Opens the dialog on the Round Robin page the browser is already on.</remarks>
     private async Task OpenEditDialogAsync()
@@ -253,8 +313,11 @@ public class RoundRobinScenarios : E2ETestBase
         await Expect(Page).ToHaveURLAsync(new Regex(@"/round-robins/[0-9a-f-]{36}$"), InteractiveUrl());
     }
 
+    /// <param name="eventId">The Event to create the Activity in.</param>
+    /// <param name="tab">The Tab to place it under.</param>
+    /// <param name="section">The Section to place it under, or <see langword="null"/> for none.</param>
     /// <returns>The Activity's name.</returns>
-    private async Task<string> CreateAndPlaceActivityAsync(Guid eventId, string tab)
+    private async Task<string> CreateAndPlaceActivityAsync(Guid eventId, string tab, string? section = null)
     {
         string name = Unique("Canoe Basics");
         await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/activities/new").ToString());
@@ -264,6 +327,12 @@ public class RoundRobinScenarios : E2ETestBase
 
         await Page.Locator("#PlacementTab").FillAsync(tab);
         await Page.Locator("#PlacementTab").PressAsync("Tab");
+        if (section is not null)
+        {
+            await Page.Locator("#PlacementSection").FillAsync(section);
+            await Page.Locator("#PlacementSection").PressAsync("Tab");
+        }
+
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Place it" }).ClickAsync();
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save changes" }).ClickAsync();
         await Expect(Page.Locator(".ptn-pending")).ToHaveCountAsync(0, InteractiveCount());

@@ -479,6 +479,27 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// Creates and persists a new <see cref="RoundRobinStation"/> (P7-9, #153), bypassing
+    /// <see cref="RoundRobinStationResourceDefinition"/> entirely - so it can be seeded with any <paramref name="sortOrder"/>.
+    /// </summary>
+    /// <param name="eventId">The Event to scope the Station to.</param>
+    /// <param name="roundRobinId">The Round Robin it takes part in - see <see cref="CreateRoundRobinAsync"/>.</param>
+    /// <param name="sectionId">The Section that is the Station - see <see cref="CreateSectionUnderTabAsync"/>.</param>
+    /// <param name="sortOrder">Its position among the Round Robin's Stations.</param>
+    /// <returns>The newly persisted Station.</returns>
+    public async Task<RoundRobinStation> CreateRoundRobinStationAsync(
+        Guid eventId, Guid roundRobinId, Guid sectionId, int sortOrder = 0)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        RoundRobinStation station = RoundRobinStation.Create(eventId, roundRobinId, sectionId, sortOrder);
+
+        dbContext.RoundRobinStations.Add(station);
+        await dbContext.SaveChangesAsync();
+        return station;
+    }
+
+    /// <summary>
     /// A pre-formatted platform-wide <c>Admin</c> role claim (see <see cref="RoleClaimValue.Format"/>), ready
     /// to pass to <see cref="CreateUserClient"/> - for tests (P2-7, #16) exercising Admin-only access to
     /// <c>/api/events</c> without hand-building a <see cref="RoleGrantDto"/>.

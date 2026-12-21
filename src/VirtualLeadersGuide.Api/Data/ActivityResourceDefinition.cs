@@ -1,11 +1,9 @@
-using System.Collections.Immutable;
 using System.Net;
 using JsonApiDotNetCore.Configuration;
 using JsonApiDotNetCore.Errors;
 using JsonApiDotNetCore.Middleware;
 using JsonApiDotNetCore.Queries.Expressions;
 using JsonApiDotNetCore.Resources;
-using JsonApiDotNetCore.Resources.Annotations;
 using JsonApiDotNetCore.Serialization.Objects;
 using Microsoft.EntityFrameworkCore;
 using VirtualLeadersGuide.Api.Authorization;
@@ -30,17 +28,6 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </remarks>
 public sealed class ActivityResourceDefinition : JsonApiResourceDefinition<Activity, Guid>
 {
-    /// <remarks>
-    /// The <see cref="Activity.EventId"/>-equals-<see cref="Guid.Empty"/> sentinel <see cref="OnApplyFilter"/>
-    /// and <see cref="OnWritingAsync"/> use to mean "no Event to check against" - safe because
-    /// <see cref="Event.Create"/> always assigns a fresh <see cref="Guid.NewGuid"/> and
-    /// <see cref="Activity.EventId"/> is a real foreign key, so no real row can ever resolve to this value.
-    /// It's also what a nonexistent Activity id resolves to, which is why a non-Admin probing one gets 403
-    /// rather than a distinguishing 404 (ADR-0031's posture, applied here the same way
-    /// <see cref="InfoPageResourceDefinition"/> already applies it).
-    /// </remarks>
-    private static readonly Guid NoEventSentinel = Guid.Empty;
-
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly VirtualLeadersGuideDbContext _dbContext;
     private readonly TierReaper _tierReaper;
@@ -73,44 +60,13 @@ public sealed class ActivityResourceDefinition : JsonApiResourceDefinition<Activ
     /// in one resource definition (ADR-0031, ADR-0069). A collection request instead ANDs in the caller's
     /// assigned-Events filter, the same shape as <see cref="EventResourceDefinition.BuildAssignedEventsFilter"/>.
     /// </remarks>
-    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter)
-    {
-        var policy = CurrentPolicy();
-        if (policy.IsAdmin)
-        {
-            return existingFilter;
-        }
-
-        IJsonApiRequest request = JsonApiResourceDefinitionHelpers.GetRequest(_httpContextAccessor, nameof(ActivityResourceDefinition));
-        if (request.PrimaryId is not null)
-        {
-            if (!policy.CanRead(StoredEventId(Guid.Parse(request.PrimaryId))))
-            {
-                throw ForbiddenException();
-            }
-
-            return existingFilter;
-        }
-
-        return JsonApiResourceDefinitionHelpers.And(existingFilter, BuildAssignedEventsFilter(policy));
-    }
-
-    private FilterExpression BuildAssignedEventsFilter(ActivityAccessPolicy policy)
-    {
-        AttrAttribute eventIdAttribute = ResourceType.GetAttributeByPropertyName(nameof(Activity.EventId));
-        var eventIdChain = new ResourceFieldChainExpression(eventIdAttribute);
-
-        IImmutableSet<LiteralConstantExpression> constants = policy.AssignedEventIds.Count == 0
-            ? ImmutableHashSet.Create(new LiteralConstantExpression(NoEventSentinel))
-            : policy.AssignedEventIds
-                .Select(eventId => new LiteralConstantExpression(eventId))
-                .ToImmutableHashSet();
-
-        return new AnyExpression(eventIdChain, constants);
-    }
+    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter) =>
+        JsonApiResourceDefinitionHelpers.ScopeReadsToAssignedEvents(
+            existingFilter, CurrentPolicy(), _httpContextAccessor, nameof(ActivityResourceDefinition), ResourceType,
+            nameof(Activity.EventId), StoredEventId, ForbiddenException);
 
     /// <remarks>
-    /// A missing row resolves to <see cref="NoEventSentinel"/>, which fails every non-Admin's
+    /// A missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>, which fails every non-Admin's
     /// <see cref="ActivityAccessPolicy.CanRead"/> - the caller gets 403, and JsonApiDotNetCore's own
     /// not-found handling never runs for them. An Admin short-circuits before this is ever called, so they
     /// still get a real 404 for an unknown id.
@@ -136,7 +92,7 @@ public sealed class ActivityResourceDefinition : JsonApiResourceDefinition<Activ
     /// contract for <see cref="WriteOperationKind.DeleteResource"/> says <paramref name="resource"/> is "an
     /// empty object with only the Id property set, because for those endpoints no resource is retrieved
     /// upfront." The same re-read pattern <c>InfoPageResourceDefinition.OnWritingAsync</c> already uses for
-    /// this exact JsonApiDotNetCore behavior - a since-deleted row resolves to <see cref="NoEventSentinel"/>,
+    /// this exact JsonApiDotNetCore behavior - a since-deleted row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>,
     /// which a non-Admin fails and an Admin passes through to JsonApiDotNetCore's own not-found handling.
     /// Update technically doesn't need the re-read (<see cref="Activity.EventId"/> carries no
     /// <see cref="AttrCapabilities.AllowChange"/>, so a PATCH can never overwrite it), but sharing one helper

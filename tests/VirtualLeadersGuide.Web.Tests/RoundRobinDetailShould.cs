@@ -14,6 +14,8 @@ public class RoundRobinDetailShould : BunitContext
     private static readonly Guid TabId = Guid.NewGuid();
     private static readonly Guid SubTabId = Guid.NewGuid();
     private static readonly Guid RoundRobinId = Guid.NewGuid();
+    private static readonly Guid CanoeingId = Guid.NewGuid();
+    private static readonly Guid FieldGamesId = Guid.NewGuid();
 
     /// <remarks>See <see cref="DashboardRenderingShould"/>'s constructor remarks.</remarks>
     public RoundRobinDetailShould()
@@ -46,6 +48,10 @@ public class RoundRobinDetailShould : BunitContext
             {
                 "/api/tabs" when withTab => new object[] { new { type = "tabs", id = TabId.ToString(), attributes = new { eventId, name = "Day Activities", sortOrder = 0 } } },
                 "/api/subTabs" => [new { type = "subTabs", id = SubTabId.ToString(), attributes = new { eventId, tabId = TabId, name = "Round Robin", sortOrder = 0 } }],
+                "/api/sections" => [
+                    new { type = "sections", id = CanoeingId.ToString(), attributes = new { eventId, parentSubTabId = (Guid?)SubTabId, parentTabId = (Guid?)null, name = "Canoeing", sortOrder = 0 } },
+                    new { type = "sections", id = FieldGamesId.ToString(), attributes = new { eventId, parentSubTabId = (Guid?)SubTabId, parentTabId = (Guid?)null, name = "Field Games", sortOrder = 1 } }],
+                "/api/roundRobinStations" => [new { type = "roundRobinStations", id = Guid.NewGuid().ToString(), attributes = new { eventId, roundRobinId = RoundRobinId, sectionId = CanoeingId, sortOrder = 0 } }],
                 _ => []
             }
         })
@@ -57,6 +63,7 @@ public class RoundRobinDetailShould : BunitContext
         Services.AddSingleton(ApiClientTestFactory.CreateEventClient(eventHandler));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinClient(roundRobinHandler));
         Services.AddSingleton(ApiClientTestFactory.CreatePlacementClient(treeHandler));
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinStationClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent)));
         RadzenTestServices.RegisterRadzenComponentsHost(Services);
         Bunit.TestDoubles.BunitAuthorizationContext auth = this.AddAuthorization();
         auth.SetAuthorized("user-1");
@@ -100,6 +107,18 @@ public class RoundRobinDetailShould : BunitContext
         Assert.Equal(
             ["Session 1 9:00–9:40", "Session 2 9:45–10:25", "Session 3 10:30–11:10", "Session 4 11:15–11:55"],
             cut.FindAll(".rrd-sessions li").Select(li => li.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void ShowTheStationsPanelWithItsStationsAndTheFooter_ForReady()
+    {
+        IRenderedComponent<RoundRobinDetail> cut = RenderReady(null, SubTabId);
+
+        Assert.Equal("Stations", cut.Find(".rrd-participation h2").TextContent);
+        Assert.Contains("1 of 2 Sections", cut.Find(".rrd-participation").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Canoeing", cut.Find(".rrs-list").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Stations save as you add or remove them. There's no Save button.", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Groups and the rotation grid are added in later steps.", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -119,6 +119,9 @@ public sealed class PlacementTreeDto
     /// <summary>Every Round Robin on the Event (P7-6, #150) - each keeps its Tab or Sub Tab alive and makes that screen an Activities screen (ADR-0083).</summary>
     public IReadOnlyList<RoundRobinDto> RoundRobins { get; init; } = [];
 
+    /// <summary>Every Station on the Event (P7-9, #153) - which Sections take part in which Round Robin. Read here, with the rest of the tree, so P7-17 (#161)'s Placement-removal confirm can name the Round Robin a removal would shrink.</summary>
+    public IReadOnlyList<RoundRobinStationDto> RoundRobinStations { get; init; } = [];
+
     /// <summary>Each Activity's Placements as name paths, in display order - the Activities list's "Placed under" chips (wireframe turn 1a).</summary>
     /// <returns>A lookup by Activity id; an Activity with no Placement has no entry.</returns>
     public IReadOnlyDictionary<Guid, IReadOnlyList<PlacementPath>> PathsByActivity()
