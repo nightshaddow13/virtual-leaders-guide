@@ -16,7 +16,7 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218025804_AddRoundRobinSchema";
+    public override string LastMigrationId => "20261221012412_AddRoundRobinStationSchema";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -649,6 +649,36 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinStation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("RoundRobinId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("SectionId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId");
+
+                b.HasIndex("SectionId");
+
+                b.HasIndex("RoundRobinId", "SectionId")
+                    .IsUnique();
+
+                b.ToTable("RoundRobinStations");
+            });
+
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.Section", b =>
             {
                 b.Property<Guid>("Id")
@@ -1030,6 +1060,25 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SubTab");
 
                 b.Navigation("Tab");
+            });
+
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinStation", b =>
+            {
+                b.HasOne("VirtualLeadersGuide.Api.Data.RoundRobin", "RoundRobin")
+                    .WithMany()
+                    .HasForeignKey("RoundRobinId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("VirtualLeadersGuide.Api.Data.Section", "Section")
+                    .WithMany()
+                    .HasForeignKey("SectionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("RoundRobin");
+
+                b.Navigation("Section");
             });
 
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.Section", b =>

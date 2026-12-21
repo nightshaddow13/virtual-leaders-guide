@@ -90,6 +90,9 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     /// <summary>Round Robins (P7-6, #150) - at most one per Tab/Sub Tab screen.</summary>
     public DbSet<RoundRobin> RoundRobins => Set<RoundRobin>();
 
+    /// <summary>The Sections taking part in a Round Robin as Stations (P7-9, #153).</summary>
+    public DbSet<RoundRobinStation> RoundRobinStations => Set<RoundRobinStation>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -111,6 +114,7 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         builder.Entity<ActivityPlacement>(ConfigureActivityPlacements);
         builder.Entity<InfoPagePlacement>(ConfigureInfoPagePlacements);
         builder.Entity<RoundRobin>(ConfigureRoundRobins);
+        builder.Entity<RoundRobinStation>(ConfigureRoundRobinStations);
     }
 
     private static void ConfigureRoles(EntityTypeBuilder<Role> entity)
@@ -741,6 +745,33 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
             $"[SessionMinutes] BETWEEN {RoundRobin.MinSessionMinutes} AND {RoundRobin.MaxSessionMinutes}");
         table.HasCheckConstraint("CK_RoundRobins_ChangeoverMinutes_Range",
             $"[ChangeoverMinutes] BETWEEN {RoundRobin.MinChangeoverMinutes} AND {RoundRobin.MaxChangeoverMinutes}");
+    }
+
+    /// <remarks>
+    /// No foreign key to <see cref="Event"/>, for the same reasons as <see cref="ConfigureRoundRobins"/>. Both
+    /// parents <c>Cascade</c>: deleting a Round Robin takes its Stations with it, and so does reaping a Section
+    /// (ADR-0064's amendment) - without the second, removing the last Activity under a Section that is a Station
+    /// would fail. SQL Server's multiple-cascade-path rule isn't tripped, because nothing cascades into
+    /// <c>Sections</c> or <c>RoundRobins</c> (their own Tab and Sub Tab keys restrict). The unique index backstops
+    /// <see cref="RoundRobinStationResourceDefinition"/>'s duplicate pre-check (ADR-0014).
+    /// </remarks>
+    private static void ConfigureRoundRobinStations(EntityTypeBuilder<RoundRobinStation> entity)
+    {
+        entity.ToTable("RoundRobinStations");
+
+        entity.HasOne(s => s.RoundRobin)
+            .WithMany()
+            .HasForeignKey(s => s.RoundRobinId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.HasOne(s => s.Section)
+            .WithMany()
+            .HasForeignKey(s => s.SectionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.HasIndex(s => s.EventId);
+        entity.HasIndex(s => s.SectionId);
+        entity.HasIndex(s => new { s.RoundRobinId, s.SectionId }).IsUnique();
     }
 
     /// <remarks>

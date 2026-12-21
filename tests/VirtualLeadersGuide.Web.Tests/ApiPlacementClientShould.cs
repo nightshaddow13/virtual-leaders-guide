@@ -21,7 +21,7 @@ public class ApiPlacementClientShould
     {
         var eventId = Guid.NewGuid();
         Guid tabId = Guid.NewGuid(), subTabId = Guid.NewGuid(), sectionId = Guid.NewGuid(), subSectionId = Guid.NewGuid();
-        Guid activityId = Guid.NewGuid(), placementId = Guid.NewGuid();
+        Guid activityId = Guid.NewGuid(), placementId = Guid.NewGuid(), stationId = Guid.NewGuid();
         var handler = new StubHttpMessageHandler(request => request.RequestUri!.AbsolutePath switch
         {
             "/api/tabs" => Collection(Resource("tabs", tabId, new { eventId, name = "Morning", sortOrder = 1 })),
@@ -37,6 +37,10 @@ public class ApiPlacementClientShould
             {
                 eventId, tabId, subTabId, name = "Saturday", startsAt = new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero),
                 sessionMinutes = 40, changeoverMinutes = 5, sessionCount = 4
+            })),
+            "/api/roundRobinStations" => Collection(Resource("roundRobinStations", stationId, new
+            {
+                eventId, roundRobinId = placementId, sectionId, sortOrder = 6
             })),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
         });
@@ -61,6 +65,8 @@ public class ApiPlacementClientShould
         Assert.Equal((tabId, subTabId, "Saturday"), (roundRobin.TabId, roundRobin.SubTabId, roundRobin.Name));
         Assert.Equal(new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero), roundRobin.StartsAt);
         Assert.Equal((40, 5, 4), (roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount));
+        RoundRobinStationDto station = Assert.Single(tree.RoundRobinStations);
+        Assert.Equal((stationId, placementId, sectionId, 6), (station.Id, station.RoundRobinId, station.SectionId, station.SortOrder));
     }
 
     [Fact]
@@ -81,7 +87,7 @@ public class ApiPlacementClientShould
 
         await client.GetTreeForEventAsync(eventId, CancellationToken.None);
 
-        Assert.Equal(7, requests.Count);
+        Assert.Equal(8, requests.Count);
         Assert.All(requests, uri =>
         {
             string decoded = Uri.UnescapeDataString(uri.Query);

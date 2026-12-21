@@ -8,9 +8,9 @@ using VirtualLeadersGuide.Web.Time;
 namespace VirtualLeadersGuide.Web.Components.Pages;
 
 /// <remarks>
-/// The minimal Round Robin page (P7-6, #150): wireframe 7d's header - the heading, the timing line, and (P7-7, #151)
-/// the "Edit name &amp; timing" button - and the computed Session times, which is all a Round Robin has until
-/// Stations, Groups and the grid arrive (P7-9..P7-11). "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
+/// The Round Robin page (P7-6, #150): wireframe 7d's header - the heading, the timing line, and (P7-7, #151)
+/// the "Edit name &amp; timing" button - the computed Session times, and (P7-9, #153) the Stations panel. Groups and
+/// the grid arrive with P7-10 and P7-11. "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
 /// access is <see cref="EventPageGate"/>'s job. The owning screen's names come from the Event's tree, which also
 /// proves the Round Robin belongs to this Event: a Round Robin whose Tab isn't in it is treated as not found.
 /// </remarks>
@@ -41,6 +41,7 @@ public partial class RoundRobinDetail
 
     private PageState state = PageState.Loading;
     private RoundRobinDto? roundRobin;
+    private PlacementTreeDto tree = PlacementTreeDto.Empty;
     private string screenName = "";
     private TimeZoneInfo zone = BrowserTimeZoneAccessor.AssumedTimeZone;
 
@@ -56,10 +57,10 @@ public partial class RoundRobinDetail
                 return;
             }
 
-            PlacementTreeDto tree = outcome == RoundRobinReadOutcome.Success
+            PlacementTreeDto loaded = outcome == RoundRobinReadOutcome.Success
                 ? await PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None)
                 : PlacementTreeDto.Empty;
-            TabDto? tab = dto is null ? null : tree.Tabs.FirstOrDefault(t => t.Id == dto.TabId);
+            TabDto? tab = dto is null ? null : loaded.Tabs.FirstOrDefault(t => t.Id == dto.TabId);
             if (dto is null || tab is null)
             {
                 state = PageState.NotFound;
@@ -67,7 +68,8 @@ public partial class RoundRobinDetail
             }
 
             roundRobin = dto;
-            SubTabDto? subTab = dto.SubTabId is { } subTabId ? tree.SubTabs.FirstOrDefault(s => s.Id == subTabId) : null;
+            tree = loaded;
+            SubTabDto? subTab = dto.SubTabId is { } subTabId ? loaded.SubTabs.FirstOrDefault(s => s.Id == subTabId) : null;
             screenName = subTab is null ? tab.Name : $"{tab.Name} › {subTab.Name}";
             state = PageState.Ready;
         }
@@ -114,6 +116,24 @@ public partial class RoundRobinDetail
             roundRobin = saved;
         }
     }
+
+    /// <remarks>
+    /// The Stations panel's <c>OnStale</c>: a write found the page's tree out of date (a Section reaped, a Station added
+    /// from another tab), so load it again. The panel resets its own list when the new tree arrives.
+    /// </remarks>
+    private async Task ReloadTreeAsync()
+    {
+        try
+        {
+            tree = await PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None);
+        }
+        catch (ActivityDataUnavailableException)
+        {
+            state = PageState.Unavailable;
+        }
+    }
+
+    private void ShowDenied() => state = PageState.Denied;
 
     private void NavigateToScreens() => NavigationManager.NavigateTo($"dashboard/events/{EventId}/screens");
 }

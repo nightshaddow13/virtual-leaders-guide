@@ -409,6 +409,28 @@ public class ActivitiesResourceShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReapTheSectionAndItsStationRow_WhenTheActivityWasTheOnlyThingUnderIt_ForDelete()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Activity activity = await _factory.CreateActivityAsync(@event.Id);
+        Tab tab = await _factory.CreateTabAsync(@event.Id);
+        Section section = await _factory.CreateSectionUnderTabAsync(@event.Id, tab.Id);
+        await _factory.CreateActivityPlacementAsync(@event.Id, activity.Id, tab.Id, sectionId: section.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(@event.Id, tab.Id);
+        await _factory.CreateRoundRobinStationAsync(@event.Id, roundRobin.Id, section.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/activities/{activity.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Assert.False(await db.Sections.AnyAsync(s => s.Id == section.Id));
+        Assert.False(await db.RoundRobinStations.AnyAsync());
+        Assert.True(await db.Tabs.AnyAsync(t => t.Id == tab.Id));
+    }
+
+    [Fact]
     public async Task ReapOnlyTheTiersNothingElseUses_WhenTwoPlacementsShareATab_ForDelete()
     {
         Event @event = await _factory.CreateEventAsync();

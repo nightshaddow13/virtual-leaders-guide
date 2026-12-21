@@ -84,6 +84,16 @@ internal sealed class RoundRobinAttributesDto
     public int? SessionCount { get; init; }
 }
 
+/// <summary>A Station's attributes, as read back and as sent on create (P7-9, #153). <c>eventId</c> and <c>sortOrder</c> are never sent - Api assigns them.</summary>
+internal sealed class RoundRobinStationAttributesDto
+{
+    public Guid? RoundRobinId { get; init; }
+
+    public Guid? SectionId { get; init; }
+
+    public int? SortOrder { get; init; }
+}
+
 /// <summary>An InfoPage Placement's attributes, as read back (resolved ids) and as sent on create or move (names - ADR-0072).</summary>
 internal sealed class InfoPagePlacementAttributesDto
 {

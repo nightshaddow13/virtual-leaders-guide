@@ -57,8 +57,15 @@
                         <li><strong>Session @slot.Number</strong> @SessionSchedule.Range(slot, zone)</li>
                     }
                 </ul>
-                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Stations, Groups and the rotation grid are added in later steps.</RadzenText>
+                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Groups and the rotation grid are added in later steps.</RadzenText>
             </RadzenCard>
+
+            <div class="rrd-participation">
+                <RoundRobinStationsPanel Tree="tree" RoundRobin="roundRobin" ScreenLabel="@screenName"
+                                         OnStale="ReloadTreeAsync" OnDenied="ShowDenied" />
+            </div>
+
+            <p class="rrd-footnote">Stations save as you add or remove them. There's no Save button.</p>
             break;
     }
 </EventPageGate>

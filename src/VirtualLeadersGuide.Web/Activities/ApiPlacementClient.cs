@@ -49,7 +49,9 @@ public sealed class ApiPlacementClient(InternalApiClient apiClient)
             ListAsync<InfoPagePlacementAttributesDto>("/api/infoPagePlacements", eventId, cancellationToken);
         Task<List<TierResourceObject<RoundRobinAttributesDto>>> roundRobins =
             ListAsync<RoundRobinAttributesDto>("/api/roundRobins", eventId, cancellationToken);
-        await Task.WhenAll(tabs, subTabs, sections, subSections, placements, infoPagePlacements, roundRobins);
+        Task<List<TierResourceObject<RoundRobinStationAttributesDto>>> roundRobinStations =
+            ListAsync<RoundRobinStationAttributesDto>("/api/roundRobinStations", eventId, cancellationToken);
+        await Task.WhenAll(tabs, subTabs, sections, subSections, placements, infoPagePlacements, roundRobins, roundRobinStations);
 
         return new PlacementTreeDto
         {
@@ -72,6 +74,7 @@ public sealed class ApiPlacementClient(InternalApiClient apiClient)
             })],
             Placements = [.. placements.Result.Select(ToPlacementDto)],
             RoundRobins = [.. roundRobins.Result.Select(ApiRoundRobinClient.ToDto)],
+            RoundRobinStations = [.. roundRobinStations.Result.Select(ApiRoundRobinStationClient.ToDto)],
             InfoPagePlacements = [.. infoPagePlacements.Result.Select(r => new InfoPagePlacementDto
             {
                 Id = Guid.Parse(r.Id!), InfoPageId = r.Attributes!.InfoPageId!.Value, TabId = r.Attributes.TabId!.Value,

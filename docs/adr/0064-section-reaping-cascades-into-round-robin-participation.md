@@ -1,3 +1,7 @@
+---
+status: amended by P7-9 (#153) - the Station half of the cascade is a database foreign key
+---
+
 # Section reaping cascades into Round Robin participation
 
 ADR-0046 hard-deletes a Section the instant nothing is placed under it — the last Activity Placement removed
@@ -36,3 +40,17 @@ underneath them.
 - A Round Robin can end up with fewer Stations than it was generated with, purely as a side effect of Activity
   authoring on a different screen — surfaced the same way an under-provisioned generation already is (P7-12,
   #156's "Groups outnumber Stations" warning), not as an error.
+
+## Amendment (P7-9, #153)
+
+The Station half of the cascade is a database foreign key, not `OnWritingAsync` code:
+`RoundRobinStations.SectionId` is `ON DELETE CASCADE`, so reaping a Section deletes every Station row naming it.
+A cascade expresses this rule exactly, and it can't conflict with another cascade path, because nothing cascades
+into `Sections` or `RoundRobins`. With the foreign key left as `Restrict`, removing the last Activity under a
+Section that is a Station would have failed with a 500 as soon as P7-9 shipped.
+
+Considered and rejected: deleting the Station rows explicitly in `TierReaper`. It gets the same result with more
+code, and Web's `PlacementTreeModel` would need a paired change.
+
+The Stop half (a Stop that named the Section gets a null `SectionId`, i.e. Free Time) and the confirm-dialog line
+are still P7-17's (#161). The Stop table doesn't exist yet.

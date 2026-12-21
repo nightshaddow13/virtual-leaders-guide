@@ -238,6 +238,25 @@ public class EventsResourceShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeleteItsStations_WhenAdminDeletesAnEvent_ForDelete()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Tab tab = await _factory.CreateTabAsync(@event.Id);
+        Section section = await _factory.CreateSectionUnderTabAsync(@event.Id, tab.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(@event.Id, tab.Id);
+        await _factory.CreateRoundRobinStationAsync(@event.Id, roundRobin.Id, section.Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"/api/events/{@event.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using IServiceScope scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        Assert.False(await db.RoundRobinStations.AsNoTracking().AnyAsync());
+        Assert.False(await db.Sections.AsNoTracking().AnyAsync(s => s.Id == section.Id));
+    }
+
+    [Fact]
     public async Task SucceedWithOk_WhenAnAssignedDirectorReadsTheirEvent_ForGetSingle()
     {
         Event @event = await _factory.CreateEventAsync();

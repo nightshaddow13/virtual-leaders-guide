@@ -53,6 +53,7 @@ builder.Services.AddScoped<TierPathResolver>();
 builder.Services.AddResourceDefinition<ActivityPlacementResourceDefinition>();
 builder.Services.AddResourceDefinition<InfoPagePlacementResourceDefinition>();
 builder.Services.AddResourceDefinition<RoundRobinResourceDefinition>();
+builder.Services.AddResourceDefinition<RoundRobinStationResourceDefinition>();
 
 var app = builder.Build();
 
