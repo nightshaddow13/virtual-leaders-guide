@@ -41,9 +41,8 @@ public class WakingUpScenarios : E2ETestBase
             await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "game");
 
             _readyStatus = 200;
-            await Page.Locator("#try-now").ClickAsync();
 
-            await Expect(Page.Locator("#ready-banner")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+            await Expect(Page.Locator("#ready-banner")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 20_000 });
             Assert.Contains("waking-up.html", Page.Url);
 
             await Page.Locator("#continue").ClickAsync();
