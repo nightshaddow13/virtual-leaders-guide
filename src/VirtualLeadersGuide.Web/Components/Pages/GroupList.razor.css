@@ -34,7 +34,7 @@
     max-width: 36rem;
 }
 
-/* The Event's Groups, in the order they were added (P7-3, #147; wireframe 7a). */
+/* The Event's Groups, in the order they were added (P7-3, #147; wireframe 7a). Each row's own styling is GroupRow's. */
 
 .grp-list {
     list-style: none;
@@ -45,16 +45,6 @@
     border-radius: var(--vlg-radius);
     overflow: hidden;
     background: var(--vlg-surface);
-}
-
-.grp-row {
-    padding: 0.5625rem 0.6875rem;
-    font-size: 0.78rem;
-    color: var(--vlg-ink);
-}
-
-.grp-row + .grp-row {
-    border-top: 1px solid var(--vlg-line);
 }
 
 .grp-empty {

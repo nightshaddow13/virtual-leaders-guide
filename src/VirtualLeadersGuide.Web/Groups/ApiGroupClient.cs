@@ -83,7 +83,50 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             }
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/groups");
+        return await WriteAsync(HttpMethod.Post, "/api/groups", body, cancellationToken);
+    }
+
+    /// <summary>Renames a Group (P7-4, #148).</summary>
+    /// <param name="id">The Group to rename.</param>
+    /// <param name="name">The new display Name; trimmed before it is sent.</param>
+    /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
+    /// <returns>
+    /// The outcome and, on <see cref="GroupWriteOutcome.Invalid"/>, the JSON:API error pointers that say which field was
+    /// rejected; empty otherwise. <see cref="GroupWriteOutcome.NotFound"/> means the Group no longer exists.
+    /// </returns>
+    /// <remarks>
+    /// Sends only <c>name</c>: <c>eventId</c> is permanent and <c>sortOrder</c> is server-assigned, and sending either is
+    /// a 422. Sends the trimmed name, and Api changes nothing else, so the stored name is the one sent and there is no
+    /// read-back after a 204. A 200, which Api gives when it changed something the caller didn't send, is a success too.
+    /// </remarks>
+    /// <exception cref="GroupDataUnavailableException">Api is unreachable or answered with an unexpected status.</exception>
+    public async Task<(GroupWriteOutcome Outcome, IReadOnlyList<string> Pointers)> RenameAsync(
+        Guid id, string name, CancellationToken cancellationToken)
+    {
+        var body = new GroupDocument
+        {
+            Data = new GroupResourceObject
+            {
+                Type = "groups",
+                Id = id.ToString(),
+                Attributes = new GroupAttributesDto { Name = name.Trim() }
+            }
+        };
+
+        (GroupWriteOutcome outcome, _, IReadOnlyList<string> pointers) =
+            await WriteAsync(HttpMethod.Patch, $"/api/groups/{id}", body, cancellationToken);
+        return (outcome, pointers);
+    }
+
+    /// <summary>Sends a write and maps the status Api answered with, for <see cref="CreateAsync"/> and <see cref="RenameAsync"/> alike.</summary>
+    /// <remarks>
+    /// A 201 carries the created Group; a 200 or 204 (a rename) carries none the caller needs, so the Group is
+    /// <see langword="null"/> there as it is for every non-success outcome.
+    /// </remarks>
+    private async Task<(GroupWriteOutcome Outcome, GroupDto? Group, IReadOnlyList<string> Pointers)> WriteAsync(
+        HttpMethod method, string path, GroupDocument body, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
         request.Content = JsonContent.Create(body, options: JsonOptions);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
@@ -94,6 +137,8 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
         {
             case HttpStatusCode.Forbidden:
                 return (GroupWriteOutcome.Forbidden, null, []);
+            case HttpStatusCode.NotFound:
+                return (GroupWriteOutcome.NotFound, null, []);
             case HttpStatusCode.Conflict:
                 return (GroupWriteOutcome.Conflict, null, []);
             case HttpStatusCode.UnprocessableEntity:
@@ -101,6 +146,9 @@ public sealed class ApiGroupClient(InternalApiClient apiClient)
             case HttpStatusCode.Created:
                 GroupDocument created = (await response.Content.ReadFromJsonAsync<GroupDocument>(JsonOptions, cancellationToken))!;
                 return (GroupWriteOutcome.Success, ToDto(created.Data), []);
+            case HttpStatusCode.OK:
+            case HttpStatusCode.NoContent:
+                return (GroupWriteOutcome.Success, null, []);
             default:
                 throw new GroupDataUnavailableException(
                     $"The Group store (Api) returned an unexpected {(int)response.StatusCode} response.",

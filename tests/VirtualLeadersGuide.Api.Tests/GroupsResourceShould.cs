@@ -7,8 +7,8 @@ namespace VirtualLeadersGuide.Api.Tests;
 
 /// <remarks>
 /// Coverage for <c>/api/groups</c> (P7-2, #146): Admin/assigned-Director scoping (ADR-0082) and what
-/// <c>GroupResourceDefinition</c> does on create. All four verbs' authorization is covered although this story's
-/// UI only POSTs, since the resource exposes them the moment it exists.
+/// <c>GroupResourceDefinition</c> does on create, and on rename (P7-4, #148). All four verbs' authorization is
+/// covered although the UI only POSTs and PATCHes so far, since the resource exposes them the moment it exists.
 /// </remarks>
 public class GroupsResourceShould : IAsyncLifetime
 {
@@ -261,6 +261,102 @@ public class GroupsResourceShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StoreTheNewName_WhenAnAssignedDirectorRenamesTheirGroup_ForPatch()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Group group = await _factory.CreateGroupAsync(@event.Id, "Den 1");
+        using HttpClient client = DirectorClient(@event.Id);
+
+        HttpResponseMessage response = await PatchAsync(client, group.Id, "Den 5");
+
+        Assert.True(response.IsSuccessStatusCode, $"Expected success but got {(int)response.StatusCode}.");
+        Assert.Equal("Den 5", await StoredNameAsync(client, group.Id));
+    }
+
+    [Theory]
+    [InlineData("Den 4")]
+    [InlineData("den 4")]
+    [InlineData("DEN 4")]
+    [InlineData("  Den 4  ")]
+    public async Task RejectWithConflict_WhenTheNewNameIsAlreadyTakenOnTheEvent_ForPatch(string name)
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Group group = await _factory.CreateGroupAsync(@event.Id, "Den 3");
+        await _factory.CreateGroupAsync(@event.Id, "Den 4");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, group.Id, name);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("/data/attributes/name", await ErrorPointerOfAsync(response));
+        Assert.Equal("Den 3", await StoredNameAsync(client, group.Id));
+    }
+
+    [Fact]
+    public async Task Succeed_WhenOnlyTheCaseOfTheGroupsOwnNameChanges_ForPatch()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Group group = await _factory.CreateGroupAsync(@event.Id, "den 1");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, group.Id, "Den 1");
+
+        Assert.True(response.IsSuccessStatusCode, $"Expected success but got {(int)response.StatusCode}.");
+        Assert.Equal("Den 1", await StoredNameAsync(client, group.Id));
+    }
+
+    [Fact]
+    public async Task Succeed_WhenTheNewNameIsTakenOnlyOnAnotherEvent_ForPatch()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Event other = await _factory.CreateEventAsync();
+        Group group = await _factory.CreateGroupAsync(@event.Id, "Den 3");
+        await _factory.CreateGroupAsync(other.Id, "Den 4");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, group.Id, "den 4");
+
+        Assert.True(response.IsSuccessStatusCode, $"Expected success but got {(int)response.StatusCode}.");
+        Assert.Equal("den 4", await StoredNameAsync(client, group.Id));
+    }
+
+    [Fact]
+    public async Task TrimTheName_WhenTheNewNameHasSurroundingWhitespace_ForPatch()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Group group = await _factory.CreateGroupAsync(@event.Id, "Den 1");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, group.Id, "  Webelos Patrol  ");
+
+        Assert.True(response.IsSuccessStatusCode, $"Expected success but got {(int)response.StatusCode}.");
+        Assert.Equal("Webelos Patrol", await StoredNameAsync(client, group.Id));
+    }
+
+    [Fact]
+    public async Task RejectWithUnprocessableEntity_WhenTheNewNameIsFiftyOneCharacters_ForPatch()
+    {
+        Event @event = await _factory.CreateEventAsync();
+        Group group = await _factory.CreateGroupAsync(@event.Id, "Den 1");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, group.Id, new string('a', 51));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("Den 1", await StoredNameAsync(client, group.Id));
+    }
+
+    [Fact]
+    public async Task RejectWithNotFound_WhenAdminRenamesAGroupThatDoesNotExist_ForPatch()
+    {
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, Guid.NewGuid(), "Den 1");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task RejectWithForbidden_WhenAnUnassignedDirectorUpdatesAGroupOnAnotherEvent_ForPatch()
     {
         Event assigned = await _factory.CreateEventAsync();
@@ -301,6 +397,18 @@ public class GroupsResourceShould : IAsyncLifetime
         {
             data = new { type = "groups", attributes = new { eventId, name } }
         });
+
+    private static Task<HttpResponseMessage> PatchAsync(HttpClient client, Guid groupId, string name) =>
+        SendAsync(client, HttpMethod.Patch, $"/api/groups/{groupId}", new
+        {
+            data = new { type = "groups", id = groupId.ToString(), attributes = new { name } }
+        });
+
+    private static async Task<string?> StoredNameAsync(HttpClient client, Guid groupId)
+    {
+        using HttpResponseMessage read = await SendAsync(client, HttpMethod.Get, $"/api/groups/{groupId}");
+        return (await AttributesOfAsync(read)).GetProperty("name").GetString();
+    }
 
     private static async Task<JsonElement> AttributesOfAsync(HttpResponseMessage response)
     {
