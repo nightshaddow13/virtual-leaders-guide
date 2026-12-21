@@ -46,6 +46,11 @@
     // See ADR-0034 ("the hook for 'every such navigation' is Blazor.addEventListener('enhancedload', ...)")
     // for why this is the real API and why registration retries instead of assuming it's already bound.
     function registerEnhancedLoadHandler() {
+        // The static waking-up page (ADR-0084) loads this script without Blazor, so there is nothing to wait for.
+        if (!document.querySelector('script[src*="blazor.web"]')) {
+            return;
+        }
+
         if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
             window.Blazor.addEventListener('enhancedload', function () {
                 restoreStoredTheme();
