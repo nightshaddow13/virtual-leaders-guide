@@ -12,8 +12,12 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 
 /// <summary>
 /// An Event's Groups screen (wireframe 7a). Adds a Group (P7-2, #146) and lists the Event's Groups in the order
-/// they were added (P7-3, #147). Renaming and deleting them are P7-4 (#148) and P7-5 (#149).
+/// they were added (P7-3, #147), and renames one in place (P7-4, #148). Deleting one is P7-5 (#149).
 /// </summary>
+/// <remarks>
+/// Each row is a <see cref="GroupRow"/>, which makes the rename call itself. This page decides which row is open, so
+/// that opening one closes the last, and reacts to how a rename ended.
+/// </remarks>
 public partial class GroupList
 {
     [Inject]
@@ -47,6 +51,7 @@ public partial class GroupList
     private bool isSaving;
     private bool focusNameAfterRender;
     private List<GroupDto> groups = [];
+    private Guid? editingId;
 
     private const string GenericAddError = "Something went wrong adding this Group. Try again.";
     private const string SharedByCaption = "SHARED BY EVERY ROUND ROBIN ON THIS EVENT";
@@ -198,6 +203,43 @@ public partial class GroupList
             isSaving = false;
         }
     }
+
+    /// <remarks>Setting the one id is what closes any other row's editor, along with whatever was typed in it.</remarks>
+    private void StartEditing(Guid id) => editingId = id;
+
+    /// <remarks>
+    /// Clears the open row only if it is still <paramref name="id"/>: a save that finishes after the user has moved
+    /// on to another row must not close that row's editor.
+    /// </remarks>
+    private void EndEditing(Guid id)
+    {
+        if (editingId == id)
+        {
+            editingId = null;
+        }
+    }
+
+    /// <remarks>Swaps the row in place rather than refetching: a rename leaves a Group's position alone.</remarks>
+    private void HandleRenamed(GroupDto renamed)
+    {
+        int index = groups.FindIndex(group => group.Id == renamed.Id);
+        if (index >= 0)
+        {
+            groups[index] = renamed;
+        }
+
+        NotificationService.Notify(NotificationSeverity.Success, "Group renamed");
+    }
+
+    /// <remarks>The Group was deleted since the page loaded, so the list drops it rather than keep a row that can't be renamed.</remarks>
+    private void HandleGone(Guid id)
+    {
+        groups.RemoveAll(group => group.Id == id);
+        EndEditing(id);
+        NotificationService.Notify(NotificationSeverity.Warning, "That Group no longer exists.");
+    }
+
+    private void HandleDenied() => state = PageState.Denied;
 
     /// <remarks>
     /// Normal use rarely reaches either specific message: the Event comes from an already-verified route and

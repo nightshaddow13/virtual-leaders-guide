@@ -1,0 +1,29 @@
+<li class="grp-row @(IsEditing ? "grp-row-editing" : null)">
+    @if (IsEditing)
+    {
+        <EditForm EditContext="editContext" OnValidSubmit="SaveAsync" class="@FormCssClass">
+            <DataAnnotationsValidator />
+
+            <div class="grp-rename-fields" @onkeydown="OnKeyDown">
+                <label for="@InputId" class="grp-sr-only">Rename @Group.Name</label>
+                <ImmediateInputText @ref="nameInput" id="@InputId" Value="@model.Name" ValueChanged="OnNameChanged"
+                                    ValueExpression="@(() => model.Name)" class="rz-textbox rz-input-md grp-rename-input"
+                                    autocomplete="off" />
+                <RadzenButton Text="Save" ButtonType="ButtonType.Submit" Size="ButtonSize.Small" Disabled="@isSaving" />
+                <RadzenButton Text="Cancel" ButtonType="ButtonType.Button" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text"
+                              Size="ButtonSize.Small" Disabled="@isSaving" Click="CancelAsync" />
+            </div>
+            <ValidationMessage For="@(() => model.Name)" class="rz-messages-error grp-rename-error" />
+            @if (errorMessage is not null)
+            {
+                <p class="grp-rename-error" role="alert">@errorMessage</p>
+            }
+        </EditForm>
+    }
+    else
+    {
+        <span class="grp-name">@Group.Name</span>
+        <button type="button" class="grp-action" aria-label="Rename @Group.Name" @ref="renameButton"
+                @onclick="OnEditRequested">Rename</button>
+    }
+</li>

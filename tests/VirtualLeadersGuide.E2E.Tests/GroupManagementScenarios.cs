@@ -4,9 +4,9 @@ using VirtualLeadersGuide.Identity.Contracts;
 namespace VirtualLeadersGuide.E2E.Tests;
 
 /// <remarks>
-/// Covers P7-2 (#146), naming an Event's Groups. Groups cascade-delete with their Event, so
-/// <see cref="E2ETestBase.TrackEvent"/> alone covers cleanup (ADR-0039). The duplicate scenario is the one place
-/// the case-insensitive rule meets SQL Server rather than the Api tests' SQLite.
+/// Covers P7-2 (#146), naming an Event's Groups, and P7-4 (#148), renaming one. Groups cascade-delete with their
+/// Event, so <see cref="E2ETestBase.TrackEvent"/> alone covers cleanup (ADR-0039). The duplicate scenarios are the
+/// one place the case-insensitive rule meets SQL Server rather than the Api tests' SQLite.
 /// </remarks>
 public class GroupManagementScenarios : E2ETestBase
 {
@@ -99,11 +99,83 @@ public class GroupManagementScenarios : E2ETestBase
             await Expect(Page.GetByText("You don't have access to this Event")).ToBeVisibleAsync(InteractiveVisible());
         });
 
+    [Fact(DisplayName = "Given an Event with Den 1, when an Admin renames it to Den 5, then it is confirmed and the list shows Den 5, still after a reload")]
+    public async Task GivenAnEventWithDen1_WhenAnAdminRenamesItToDen5_ThenItIsConfirmedAndTheListShowsDen5StillAfterAReload() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("Rename Group Host");
+
+            await Page.GotoAsync(GroupsUrl(eventId));
+            await AddGroupAsync("Den 1");
+            await ExpectGroupAddedAsync();
+
+            await RenameGroupAsync("Den 1", "Den 5");
+
+            await Expect(Page.GetByText("Group renamed").First).ToBeVisibleAsync(InteractiveVisible());
+            await ExpectGroupListAsync(["Den 5"]);
+
+            await Page.ReloadAsync();
+
+            await ExpectGroupListAsync(["Den 5"]);
+        });
+
+    [Fact(DisplayName = "Given an Event with Den 3 and Den 4, when an Admin renames Den 3 to den 4, then they are told it already exists and the editor keeps den 4")]
+    public async Task GivenAnEventWithDen3AndDen4_WhenAnAdminRenamesDen3ToLowerCaseDen4_ThenTheyAreToldItAlreadyExistsAndTheEditorKeepsIt() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("Rename Duplicate Host");
+
+            await Page.GotoAsync(GroupsUrl(eventId));
+            await AddGroupAsync("Den 3");
+            await ExpectGroupAddedAsync();
+            await AddGroupAsync("Den 4");
+            await Expect(Page.GetByText("2 GROUPS")).ToBeVisibleAsync(InteractiveVisible());
+
+            await RenameGroupAsync("Den 3", "den 4");
+
+            await Expect(Page.GetByRole(AriaRole.Alert).Filter(new LocatorFilterOptions { HasText = "already a Group" }))
+                .ToContainTextAsync("“den 4” is already a Group on this Event.", InteractiveContainText());
+            await Expect(RenameField("Den 3")).ToHaveValueAsync("den 4", InteractiveValue());
+        });
+
+    [Fact(DisplayName = "Given a Director assigned to an Event with a Group, when they rename it, then it is confirmed and listed")]
+    public async Task GivenADirectorAssignedToAnEventWithAGroup_WhenTheyRenameIt_ThenItIsConfirmedAndListed() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("Director Rename Host");
+            await SignOutAsync();
+
+            await CreateAndSignInDirectorAsync(eventId);
+
+            await Page.GotoAsync(GroupsUrl(eventId));
+            await AddGroupAsync("Webelos Patrol");
+            await ExpectGroupAddedAsync();
+
+            await RenameGroupAsync("Webelos Patrol", "Webelos Den");
+
+            await Expect(Page.GetByText("Group renamed").First).ToBeVisibleAsync(InteractiveVisible());
+            await ExpectGroupListAsync(["Webelos Den"]);
+        });
+
     private async Task AddGroupAsync(string name)
     {
         await Page.Locator("#Name").FillAsync(name);
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Add group" }).ClickAsync();
     }
+
+    /// <remarks>Opens the row's editor, which names its field for the Group's current name, and saves.</remarks>
+    private async Task RenameGroupAsync(string oldName, string newName)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Rename {oldName}", Exact = true }).ClickAsync();
+        await RenameField(oldName).FillAsync(newName);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save", Exact = true }).ClickAsync();
+    }
+
+    private ILocator RenameField(string groupName) =>
+        Page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = $"Rename {groupName}", Exact = true });
 
     /// <remarks>Waits for the field to empty as well as the toast, since that is the last thing a successful add does.</remarks>
     private async Task ExpectGroupAddedAsync()
@@ -112,9 +184,12 @@ public class GroupManagementScenarios : E2ETestBase
         await Expect(Page.Locator("#Name")).ToHaveValueAsync(string.Empty, InteractiveValue());
     }
 
-    /// <remarks>Scoped to the list's own label, so the site's navigation lists can't be mistaken for Groups.</remarks>
+    /// <remarks>
+    /// Scoped to the list's own label, so the site's navigation lists can't be mistaken for Groups, and to each row's
+    /// name, since a row's own text also holds its Rename button.
+    /// </remarks>
     private async Task ExpectGroupListAsync(string[] names) =>
-        await Expect(Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Groups" }).GetByRole(AriaRole.Listitem))
+        await Expect(Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Groups" }).Locator(".grp-name"))
             .ToHaveTextAsync(names, new LocatorAssertionsToHaveTextOptions { Timeout = InteractiveTimeoutMs });
 
     private string GroupsUrl(Guid eventId) => new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/groups").ToString();
