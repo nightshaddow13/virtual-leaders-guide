@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <title>Camp is waking up · Virtual Leaders Guide</title>
     <script>
@@ -34,8 +34,9 @@
         <h1 class="wu-title">Camp is waking up</h1>
 
         <div class="wu-scene">
-            <canvas id="scene" width="640" height="240" tabindex="0"
-                    aria-label="A campfire at night. Press any key or tap to play Tent Runner."></canvas>
+            <canvas id="scene" width="640" height="240" role="img" aria-label="A campfire at night."></canvas>
+
+            <button type="button" id="exit-game" class="wu-exit" aria-label="Back to the campfire">✕</button>
 
             <div id="ready-banner" class="wu-banner" hidden>
                 <span>Camp's ready!</span>
@@ -43,13 +44,11 @@
             </div>
         </div>
 
-        <p id="play-hint" class="wu-hint">Press any key or tap the scene to play</p>
-        <button type="button" id="play" class="wu-button wu-secondary" hidden>Play Tent Runner</button>
-
         <section id="waiting" class="wu-status" aria-live="polite">
             <p class="wu-lead">Camp is waking up, usually under a minute.</p>
             <p id="countdown" class="wu-muted">Checking now…</p>
             <p id="tip" class="wu-muted"></p>
+            <p class="wu-play"><button type="button" id="play-link" class="wu-link">Play a game while you wait</button></p>
             <button type="button" id="try-now" class="wu-button">Try now</button>
         </section>
 

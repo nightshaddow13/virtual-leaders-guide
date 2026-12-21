@@ -37,7 +37,7 @@ public class WakingUpScenarios : E2ETestBase
         {
             await RouteReadyAsync();
             await Page.GotoAsync(WakingUpUrl("/Account/Login"));
-            await Page.Keyboard.PressAsync("x");
+            await Page.Locator("#play-link").ClickAsync();
             await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "game");
 
             _readyStatus = 200;
@@ -51,8 +51,8 @@ public class WakingUpScenarios : E2ETestBase
                 new Uri(Fixture.WebBaseUrl, "Account/Login").ToString(), InteractiveUrl());
         });
 
-    [Fact(DisplayName = "Given the play parameter, when opening the page, then the game starts without a key press")]
-    public async Task GivenThePlayParameter_WhenOpeningThePage_ThenTheGameStartsWithoutAKeyPress() =>
+    [Fact(DisplayName = "Given the play parameter, when opening the page, then the game starts without a click")]
+    public async Task GivenThePlayParameter_WhenOpeningThePage_ThenTheGameStartsWithoutAClick() =>
         await RunAsync(async () =>
         {
             await RouteReadyAsync();
@@ -61,8 +61,8 @@ public class WakingUpScenarios : E2ETestBase
             await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "game");
         });
 
-    [Fact(DisplayName = "Given reduced motion and the play parameter, when opening the page, then the game waits for Play")]
-    public async Task GivenReducedMotionAndThePlayParameter_WhenOpeningThePage_ThenTheGameWaitsForPlay() =>
+    [Fact(DisplayName = "Given reduced motion and the play parameter, when opening the page, then the game waits for the link")]
+    public async Task GivenReducedMotionAndThePlayParameter_WhenOpeningThePage_ThenTheGameWaitsForTheLink() =>
         await RunAsync(async () =>
         {
             await Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce });
@@ -70,21 +70,24 @@ public class WakingUpScenarios : E2ETestBase
             await Page.GotoAsync(WakingUpUrl("/") + "&play=1");
 
             await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "ambience");
-            await Expect(Page.Locator("#play")).ToBeVisibleAsync();
+            await Expect(Page.Locator("#play-link")).ToBeVisibleAsync();
         });
 
-    [Fact(DisplayName = "Given reduced motion, when pressing a key, then the game does not start until Play is chosen")]
-    public async Task GivenReducedMotion_WhenPressingAKey_ThenTheGameDoesNotStartUntilPlayIsChosen() =>
+    [Fact(DisplayName = "Given the waiting screen, when pressing a key, then the game does not start until the play link is chosen")]
+    public async Task GivenTheWaitingScreen_WhenPressingAKey_ThenTheGameDoesNotStartUntilThePlayLinkIsChosen() =>
         await RunAsync(async () =>
         {
-            await Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce });
             await RouteReadyAsync();
             await Page.GotoAsync(WakingUpUrl("/"));
 
             await Page.Keyboard.PressAsync("x");
             await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "ambience");
 
-            await Page.Locator("#play").ClickAsync();
+            await Page.Locator("#play-link").ClickAsync();
+            await Expect(Page.Locator("#exit-game")).ToBeVisibleAsync();
+            await Page.Locator("#exit-game").ClickAsync();
+            await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "ambience");
+            await Page.Locator("#play-link").ClickAsync();
             await Expect(Page.Locator("body")).ToHaveAttributeAsync("data-scene", "game");
         });
 
@@ -141,7 +144,7 @@ public class WakingUpScenarios : E2ETestBase
             await Page.GotoAsync(WakingUpUrl("/"));
             await Expect(Page.GetByText("Camp is waking up, usually under a minute.")).ToBeVisibleAsync();
 
-            foreach (string selector in new[] { ".wu-lead", "#countdown", "#play-hint", ".wu-title" })
+            foreach (string selector in new[] { ".wu-lead", "#countdown", "#play-link", ".wu-title" })
             {
                 Assert.True(
                     (await MeasureAsync(Page.Locator(selector).First)).Contrast >= MinTextContrast,

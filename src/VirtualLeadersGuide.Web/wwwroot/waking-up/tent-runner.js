@@ -4,8 +4,7 @@
     var scene = window.vlgScene;
     var wakingUp = window.vlgWakingUp;
     var canvas = document.getElementById('scene');
-    var playButton = document.getElementById('play');
-    var hint = document.getElementById('play-hint');
+    var playLink = document.getElementById('play-link');
     var BEST_KEY = 'vlg-tent-runner-best';
 
     var GRAVITY = 1500;
@@ -29,7 +28,7 @@
 
     function spawn() {
         var template = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
-        run.obstacles.push({ kind: template.kind, w: template.w, h: template.h, x: scene.W + 20 });
+        run.obstacles.push({ kind: template.kind, w: template.w, h: template.h, x: scene.view.W + 20 });
         run.nextObstacle = run.distance + 260 + Math.random() * 220 + run.speed * 0.4;
     }
 
@@ -61,11 +60,11 @@
         run.obstacles.forEach(function (obstacle) { obstacle.x -= run.speed * dt; });
         run.obstacles = run.obstacles.filter(function (obstacle) { return obstacle.x + obstacle.w > -10; });
 
-        var top = scene.ground + run.y - CAMPER.h;
-        var bottom = scene.ground + run.y;
+        var top = scene.view.ground + run.y - CAMPER.h;
+        var bottom = scene.view.ground + run.y;
         run.obstacles.forEach(function (obstacle) {
             var overlapsX = CAMPER.x + CAMPER.w - 4 > obstacle.x + 3 && CAMPER.x + 4 < obstacle.x + obstacle.w - 3;
-            var overlapsY = bottom - 2 > scene.ground - obstacle.h && top < scene.ground;
+            var overlapsY = bottom - 2 > scene.view.ground - obstacle.h && top < scene.view.ground;
             if (overlapsX && overlapsY) {
                 run.crashed = true;
                 var score = Math.floor(run.distance / 10);
@@ -77,7 +76,7 @@
     }
 
     function drawObstacle(ctx, palette, obstacle) {
-        var base = scene.ground;
+        var base = scene.view.ground;
         ctx.fillStyle = obstacle.kind === 'log' ? palette.tent : palette.ink;
         if (obstacle.kind === 'rock') {
             ctx.beginPath();
@@ -106,7 +105,7 @@
 
         ctx.fillStyle = palette.star;
         for (var s = 0; s < 14; s++) {
-            ctx.fillRect((s * 83) % W, 10 + ((s * 37) % 90), 2, 2);
+            ctx.fillRect((s * 83) % W, 10 + ((s * 37) % Math.max(60, ground * 0.6)), 2, 2);
         }
 
         ctx.fillStyle = palette.ground;
@@ -134,14 +133,14 @@
         ctx.fillStyle = palette.ink;
         ctx.font = '600 16px system-ui, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText('Score ' + Math.floor(run.distance / 10) + '   Best ' + best(), W - 12, 24);
+        ctx.fillText('Score ' + Math.floor(run.distance / 10) + '   Best ' + best(), W - 12, 28);
 
         if (run.crashed) {
             ctx.textAlign = 'center';
             ctx.font = '700 22px system-ui, sans-serif';
-            ctx.fillText('Tap to run again', W / 2, 90);
+            ctx.fillText('Tap to run again', W / 2, ground * 0.4);
             ctx.font = '14px system-ui, sans-serif';
-            ctx.fillText('Esc to go back to the campfire', W / 2, 114);
+            ctx.fillText('Esc or the X goes back to the campfire', W / 2, ground * 0.4 + 24);
         }
     }
 
@@ -149,15 +148,12 @@
         run = newRun();
         wakingUp.gameStarted = true;
         scene.game = { update: update, draw: draw };
-        playButton.hidden = true;
-        hint.hidden = true;
         scene.setMode('game');
     }
 
     function leaveGame() {
         scene.setMode('ambience');
-        hint.hidden = scene.reduceMotion;
-        playButton.hidden = !scene.reduceMotion;
+        playLink.focus();
     }
 
     function isInteractiveTarget(target) {
@@ -186,11 +182,6 @@
             return;
         }
 
-        // Reduced motion: no surprise game; the Play button is the way in.
-        if (!scene.reduceMotion && !isInteractiveTarget(event.target)) {
-            event.preventDefault();
-            start();
-        }
     });
 
     canvas.addEventListener('pointerdown', function (event) {
@@ -201,24 +192,13 @@
             } else {
                 jump();
             }
-        } else if (!scene.reduceMotion) {
-            start();
         }
     });
 
-    playButton.addEventListener('click', start);
+    playLink.addEventListener('click', start);
+    document.getElementById('exit-game').addEventListener('click', leaveGame);
 
-    function syncMotionPreference() {
-        if (scene.mode === 'ambience') {
-            hint.hidden = scene.reduceMotion;
-            playButton.hidden = !scene.reduceMotion;
-        }
-    }
-
-    window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', syncMotionPreference);
-    syncMotionPreference();
-
-    // waking-up.html?play=1 opens straight into the game. Not under reduced motion: the Play button stays the way in.
+    // waking-up.html?play=1 opens straight into the game. Not under reduced motion: the link stays the way in.
     if (new URLSearchParams(window.location.search).has('play') && !scene.reduceMotion) {
         start();
     }

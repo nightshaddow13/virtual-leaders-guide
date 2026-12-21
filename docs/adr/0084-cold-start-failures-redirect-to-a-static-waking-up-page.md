@@ -23,7 +23,7 @@ alone.
   200 or 503 with `no-store`, and is deliberately left without a rate limit or cache. It shares the exposure of any
   public page, which also wakes the stack.
 - **Once a visitor has started the game, the page never navigates on its own.** A "Camp's ready" banner offers
-  Continue. `waking-up.html?play=1` opens straight into the game (not under reduced motion).
+  Continue. `waking-up.html?play=1` opens straight into the game (not under reduced motion). The game is a separate full-screen view, started only from the "Play a game while you wait" link.
 
 ## Considered options
 

@@ -7,6 +7,7 @@
     var H = canvas.height;
     var GROUND = 190;
     var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     var palette = {};
     var TOKENS = {
@@ -23,7 +24,7 @@
     }
 
     var scene = window.vlgScene = {
-        ctx: ctx, W: W, H: H, ground: GROUND, palette: palette,
+        ctx: ctx, view: { W: W, H: H, ground: GROUND, k: 1 }, palette: palette,
         mode: 'ambience', game: null, reduceMotion: reduceMotion.matches,
         setMode: setMode, ensureLoop: ensureLoop, redraw: redraw
     };
@@ -37,9 +38,37 @@
     var raf = 0;
     var last = 0;
 
+    // The ambience is a fixed 640x240 card. The game fills the whole viewport: the world is scaled to fit
+    // the viewport's height or width (whichever is tighter) and its logical size follows the viewport's shape.
+    function sizeCanvas() {
+        var view = scene.view;
+        if (scene.mode === 'game') {
+            var cssW = window.innerWidth;
+            var cssH = window.innerHeight;
+            var k = Math.max(1, Math.min(cssH / 260, cssW / 320));
+            view.k = k;
+            view.W = cssW / k;
+            view.H = cssH / k;
+            view.ground = Math.round(view.H * 0.78);
+            canvas.width = Math.round(cssW * dpr);
+            canvas.height = Math.round(cssH * dpr);
+            ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+        } else {
+            view.k = 1;
+            view.W = W;
+            view.H = H;
+            view.ground = GROUND;
+            canvas.width = W * dpr;
+            canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+    }
+
     function setMode(mode) {
         scene.mode = mode;
         document.body.setAttribute('data-scene', mode);
+        window.scrollTo(0, 0);
+        sizeCanvas();
         ensureLoop();
         redraw();
     }
@@ -163,7 +192,7 @@
     function redraw(t) {
         readPalette();
         if (scene.mode === 'game' && scene.game) {
-            scene.game.draw(ctx, palette, W, H, GROUND);
+            scene.game.draw(ctx, palette, scene.view.W, scene.view.H, scene.view.ground);
         } else {
             drawAmbience(t || 0);
         }
@@ -176,7 +205,7 @@
 
         if (scene.mode === 'game' && scene.game) {
             scene.game.update(dt);
-            scene.game.draw(ctx, palette, W, H, GROUND);
+            scene.game.draw(ctx, palette, scene.view.W, scene.view.H, scene.view.ground);
         } else {
             stepSmoke(dt);
             drawAmbience(now);
@@ -200,7 +229,15 @@
     reduceMotion.addEventListener('change', function () { scene.reduceMotion = reduceMotion.matches; ensureLoop(); redraw(performance.now()); });
     document.addEventListener('visibilitychange', ensureLoop);
 
+    window.addEventListener('resize', function () {
+        if (scene.mode === 'game') {
+            sizeCanvas();
+            redraw(performance.now());
+        }
+    });
+
     readPalette();
+    sizeCanvas();
     redraw(0);
     ensureLoop();
 })();

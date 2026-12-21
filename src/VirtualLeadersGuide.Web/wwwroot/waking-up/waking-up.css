@@ -109,7 +109,6 @@ canvas:focus-visible,
     display: none;
 }
 
-.wu-hint,
 .wu-muted {
     color: var(--vlg-ink-muted);
     margin: 0.5rem 0;
@@ -141,10 +140,25 @@ canvas:focus-visible,
     margin-top: 0;
 }
 
-.wu-secondary {
-    background: transparent;
+.wu-play {
+    margin: 0.75rem 0;
+}
+
+.wu-link {
+    padding: 0.5rem;
+    border: 0;
+    background: none;
     color: var(--vlg-ink-strong);
-    border-color: var(--vlg-line-strong);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.wu-link:focus-visible {
+    outline: 3px solid var(--vlg-focus);
+    outline-offset: 2px;
 }
 
 code {
@@ -152,6 +166,68 @@ code {
     padding: 0.1rem 0.35rem;
     border-radius: var(--vlg-radius);
     word-break: break-all;
+}
+
+.wu-exit {
+    display: none;
+    position: absolute;
+    top: calc(0.5rem + env(safe-area-inset-top));
+    left: calc(0.5rem + env(safe-area-inset-left));
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--vlg-line-strong);
+    border-radius: var(--vlg-radius);
+    background: var(--vlg-surface-raised);
+    color: var(--vlg-ink-strong);
+    font: inherit;
+    font-size: 1.125rem;
+    cursor: pointer;
+}
+
+.wu-exit:focus-visible {
+    outline: 3px solid var(--vlg-focus);
+    outline-offset: 2px;
+}
+
+/* Playing: the scene takes the whole screen, with none of the page around it. */
+body[data-scene="game"] {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+body[data-scene="game"] .wu-header,
+body[data-scene="game"] .wu-title,
+body[data-scene="game"] .wu-status {
+    display: none;
+}
+
+body[data-scene="game"] .wu-main {
+    max-width: none;
+    padding: 0;
+}
+
+body[data-scene="game"] .wu-scene {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    border: 0;
+    border-radius: 0;
+}
+
+body[data-scene="game"] canvas {
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+body[data-scene="game"] .wu-exit {
+    display: inline-flex;
+}
+
+body[data-scene="game"] .wu-banner {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {
