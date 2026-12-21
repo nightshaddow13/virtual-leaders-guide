@@ -6,6 +6,7 @@ using Radzen;
 using VirtualLeadersGuide.Web;
 using VirtualLeadersGuide.Web.Activities;
 using VirtualLeadersGuide.Web.Authorization;
+using VirtualLeadersGuide.Web.ColdStart;
 using VirtualLeadersGuide.Web.Components;
 using VirtualLeadersGuide.Web.Components.Account;
 using VirtualLeadersGuide.Web.Directors;
@@ -95,6 +96,8 @@ app.MapRazorComponents<App>()
 
 app.MapAdditionalIdentityEndpoints();
 
+app.MapReadiness();
+
 app.MapDefaultEndpoints();
 
 app.Run();
@@ -128,6 +131,7 @@ void ConfigureHttpPipeline(WebApplication webApp)
         webApp.UseHsts();
     }
 
+    webApp.UseMiddleware<ColdStartRedirectMiddleware>();
     webApp.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
     webApp.UseHttpsRedirection();
     webApp.UseAntiforgery();

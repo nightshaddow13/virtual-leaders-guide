@@ -254,7 +254,7 @@ public sealed class ApiPlacementClient(InternalApiClient apiClient)
         {
             throw new ActivityDataUnavailableException(
                 $"The Placement store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase));
+                ApiFailure.Unexpected(response));
         }
     }
 

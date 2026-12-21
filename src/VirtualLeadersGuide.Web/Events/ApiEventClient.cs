@@ -320,7 +320,7 @@ public sealed class ApiEventClient(InternalApiClient apiClient)
         {
             throw new EventDataUnavailableException(
                 $"The Event store (Api) returned an unexpected {(int)response.StatusCode} response.",
-                new HttpRequestException(response.ReasonPhrase));
+                ApiFailure.Unexpected(response));
         }
     }
 

@@ -229,7 +229,7 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
 
     private static RoundRobinDataUnavailableException Unexpected(HttpResponseMessage response) =>
         new($"The Round Robin store (Api) returned an unexpected {(int)response.StatusCode} response.",
-            new HttpRequestException(response.ReasonPhrase));
+            ApiFailure.Unexpected(response));
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken) =>
         (await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken))!;

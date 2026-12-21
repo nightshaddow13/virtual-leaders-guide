@@ -95,6 +95,19 @@ public class ApiUserStoreShould
             () => store.FindByIdAsync("abc", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task KeepTheStatusCodeOnTheInnerException_WhenApiRespondsWithAnUnexpectedStatus_ForFindByIdAsync()
+    {
+        var store = new ApiUserStore(new StubHttpClientFactory(
+            StubHttpMessageHandler.RespondingWith(HttpStatusCode.ServiceUnavailable)));
+
+        var thrown = await Assert.ThrowsAsync<IdentityStoreUnavailableException>(
+            () => store.FindByIdAsync("abc", CancellationToken.None));
+
+        var inner = Assert.IsType<HttpRequestException>(thrown.InnerException);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, inner.StatusCode);
+    }
+
     private static IdentityUserDto NewDto(string? id = null) => new()
     {
         Id = id ?? Guid.NewGuid().ToString(),

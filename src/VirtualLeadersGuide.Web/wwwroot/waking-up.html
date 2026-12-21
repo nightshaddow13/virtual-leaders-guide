@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Camp is waking up · Virtual Leaders Guide</title>
+    <script>
+        (function () {
+            var stored = localStorage.getItem('vlg-theme');
+            if (stored === 'light' || stored === 'dark') {
+                document.documentElement.setAttribute('data-theme', stored);
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="waking-up/waking-up.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+</head>
+
+<body data-scene="ambience">
+    <header class="wu-header">
+        <a class="wu-brand" href="/">
+            <span class="wu-logo-mark" aria-hidden="true"></span>
+            <span class="wu-brand-text">Virtual Leaders Guide</span>
+        </a>
+        <button type="button" id="vlg-theme-toggle" class="wu-theme-toggle" aria-label="Toggle color theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" /></svg>
+        </button>
+    </header>
+
+    <main class="wu-main">
+        <h1 class="wu-title">Camp is waking up</h1>
+
+        <div class="wu-scene">
+            <canvas id="scene" width="640" height="240" role="img" aria-label="A campfire at night."></canvas>
+
+            <button type="button" id="exit-game" class="wu-exit" aria-label="Back to the campfire">✕</button>
+
+            <div id="ready-banner" class="wu-banner" hidden>
+                <span>Camp's ready!</span>
+                <button type="button" id="continue" class="wu-button">Continue →</button>
+            </div>
+        </div>
+
+        <section id="waiting" class="wu-status" aria-live="polite">
+            <p class="wu-lead">Camp is waking up, usually under a minute.</p>
+            <p id="countdown" class="wu-muted">Checking now…</p>
+            <p id="tip" class="wu-muted"></p>
+            <p class="wu-play"><button type="button" id="play-link" class="wu-link">Play a game while you wait</button></p>
+            <button type="button" id="try-now" class="wu-button">Try now</button>
+        </section>
+
+        <section id="gave-up" class="wu-status" aria-live="polite" hidden>
+            <p class="wu-lead">This is taking longer than usual.</p>
+            <p class="wu-muted">Camp hasn't answered yet. You can try again, or come back in a few minutes.</p>
+            <p class="wu-muted">Request ID: <code id="request-id">unknown</code></p>
+            <button type="button" id="try-again" class="wu-button">Try now</button>
+        </section>
+    </main>
+
+    <script src="waking-up/retry.js" defer></script>
+    <script src="waking-up/campfire.js" defer></script>
+    <script src="waking-up/tent-runner.js" defer></script>
+    <script src="js/theme-toggle.js" defer></script>
+</body>
+
+</html>
