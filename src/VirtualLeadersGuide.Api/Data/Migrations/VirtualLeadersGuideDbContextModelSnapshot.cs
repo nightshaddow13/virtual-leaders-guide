@@ -16,7 +16,7 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221012412_AddRoundRobinStationSchema";
+    public override string LastMigrationId => "20261221020035_AddRoundRobinStationSortOrderIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -674,6 +674,9 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SectionId");
 
                 b.HasIndex("RoundRobinId", "SectionId")
+                    .IsUnique();
+
+                b.HasIndex("RoundRobinId", "SortOrder")
                     .IsUnique();
 
                 b.ToTable("RoundRobinStations");

@@ -39,7 +39,7 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </remarks>
 public sealed class ActivityPlacementResourceDefinition : JsonApiResourceDefinition<ActivityPlacement, Guid>
 {
-    /// <remarks>See <see cref="ActivityResourceDefinition.NoEventSentinel"/> for why this sentinel is safe.</remarks>
+    /// <remarks>See <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/> for why this sentinel is safe.</remarks>
     private static readonly Guid NoEventSentinel = Guid.Empty;
 
     private readonly IHttpContextAccessor _httpContextAccessor;

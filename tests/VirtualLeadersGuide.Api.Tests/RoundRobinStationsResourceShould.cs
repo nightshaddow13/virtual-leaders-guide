@@ -10,7 +10,9 @@ namespace VirtualLeadersGuide.Api.Tests;
 /// <remarks>
 /// Coverage for <c>/api/roundRobinStations</c> (P7-9, #153; ADR-0061, ADR-0082): scoping, that only a Section on the
 /// Round Robin's own screen can be a Station, the duplicate rule, the server-assigned <c>SortOrder</c>, and that
-/// there is no Patch.
+/// there is no Patch. The lost-race scenario can't be provoked with one client, so a SQLite trigger plays the
+/// concurrent Director who wins: just before the caller's insert it adds a Station with the same <c>SortOrder</c>, so
+/// the insert fails on the unique index after the definition's pre-checks have passed.
 /// </remarks>
 public class RoundRobinStationsResourceShould : IAsyncLifetime
 {
@@ -163,6 +165,28 @@ public class RoundRobinStationsResourceShould : IAsyncLifetime
 
         await AssertConflictAsync(response, PlacementErrors.StationDuplicate);
         await WithDbAsync(async db => Assert.Equal(1, await db.RoundRobinStations.CountAsync()));
+    }
+
+    [Fact]
+    public async Task RejectWithStationDuplicateAndKeepNothing_WhenAConcurrentAddTookTheSortOrder_ForPost()
+    {
+        Section mine = await _factory.CreateSectionUnderTabAsync(_event.Id, _tab.Id, "Canoeing");
+        Section winners = await _factory.CreateSectionUnderTabAsync(_event.Id, _tab.Id, "Field Games");
+        await WithDbAsync(db => db.Database.ExecuteSqlRawAsync($"""
+            CREATE TRIGGER concurrent_add BEFORE INSERT ON RoundRobinStations
+            WHEN NEW.SectionId = '{mine.Id.ToString().ToUpperInvariant()}'
+            BEGIN
+                INSERT INTO RoundRobinStations (Id, EventId, RoundRobinId, SectionId, SortOrder)
+                VALUES ('{Guid.NewGuid().ToString().ToUpperInvariant()}', '{_event.Id.ToString().ToUpperInvariant()}',
+                        '{_roundRobin.Id.ToString().ToUpperInvariant()}', '{winners.Id.ToString().ToUpperInvariant()}', NEW.SortOrder);
+            END
+            """));
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PostAsync(client, _roundRobin.Id, mine.Id);
+
+        await AssertConflictAsync(response, PlacementErrors.StationDuplicate);
+        await WithDbAsync(async db => Assert.Equal(0, await db.RoundRobinStations.CountAsync()));
     }
 
     [Fact]

@@ -39,6 +39,27 @@ public class RoundRobinStationSchemaShould : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ThrowDbUpdateException_WhenTwoStationsOfARoundRobinShareASortOrder_ForSaveChanges()
+    {
+        Section other = await _factory.CreateSectionUnderTabAsync(_event.Id, _tab.Id, "Field Games");
+        await _factory.CreateRoundRobinStationAsync(_event.Id, _roundRobin.Id, _section.Id, sortOrder: 3);
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => _factory.CreateRoundRobinStationAsync(_event.Id, _roundRobin.Id, other.Id, sortOrder: 3));
+    }
+
+    [Fact]
+    public async Task AllowTheSameSortOrder_WhenItIsInTwoRoundRobins_ForSaveChanges()
+    {
+        SubTab subTab = await _factory.CreateSubTabAsync(_event.Id, _tab.Id);
+        RoundRobin other = await _factory.CreateRoundRobinAsync(_event.Id, _tab.Id, subTab.Id);
+        Section otherSection = await _factory.CreateSectionUnderSubTabAsync(_event.Id, subTab.Id);
+
+        await _factory.CreateRoundRobinStationAsync(_event.Id, _roundRobin.Id, _section.Id, sortOrder: 0);
+        await _factory.CreateRoundRobinStationAsync(_event.Id, other.Id, otherSection.Id, sortOrder: 0);
+    }
+
+    [Fact]
     public async Task AllowTheSameSection_WhenItIsAStationOfTwoRoundRobins_ForSaveChanges()
     {
         SubTab subTab = await _factory.CreateSubTabAsync(_event.Id, _tab.Id);

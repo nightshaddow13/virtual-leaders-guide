@@ -772,6 +772,7 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         entity.HasIndex(s => s.EventId);
         entity.HasIndex(s => s.SectionId);
         entity.HasIndex(s => new { s.RoundRobinId, s.SectionId }).IsUnique();
+        entity.HasIndex(s => new { s.RoundRobinId, s.SortOrder }).IsUnique();
     }
 
     /// <remarks>

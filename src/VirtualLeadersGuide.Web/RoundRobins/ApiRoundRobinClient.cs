@@ -1,12 +1,8 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using VirtualLeadersGuide.Web.Activities;
-using VirtualLeadersGuide.Web.Authorization;
 using VirtualLeadersGuide.Web.Identity;
 using VirtualLeadersGuide.Web.JsonApi;
+using static VirtualLeadersGuide.Web.RoundRobins.RoundRobinApi;
 
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
@@ -19,14 +15,8 @@ namespace VirtualLeadersGuide.Web.RoundRobins;
 /// </remarks>
 public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
 {
-    private const string JsonApiMediaType = "application/vnd.api+json";
     private const string RoundRobinsPath = "/api/roundRobins";
     private const string ResourceType = "roundRobins";
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
 
     /// <summary>Creates a Round Robin on the screen named by <paramref name="tabId"/> and <paramref name="subTabId"/>.</summary>
     /// <param name="tabId">The owning Tab, or the parent Tab of <paramref name="subTabId"/>.</param>
@@ -64,7 +54,7 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
             }
         };
         using var request = NewRequest(HttpMethod.Post, RoundRobinsPath, body);
-        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(apiClient, request, cancellationToken);
 
         switch (response.StatusCode)
         {
@@ -127,7 +117,7 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
             }
         };
         using var request = NewRequest(HttpMethod.Patch, $"{RoundRobinsPath}/{id}", body);
-        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(apiClient, request, cancellationToken);
 
         switch (response.StatusCode)
         {
@@ -160,7 +150,7 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
         Guid id, CancellationToken cancellationToken)
     {
         using var request = NewRequest(HttpMethod.Get, $"{RoundRobinsPath}/{id}");
-        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(apiClient, request, cancellationToken);
 
         switch (response.StatusCode)
         {
@@ -190,49 +180,6 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
         SessionCount = resource.Attributes.SessionCount!.Value
     };
 
-    private static HttpRequestMessage NewRequest(HttpMethod method, string uri) =>
-        NewRequest<object>(method, uri, null);
-
-    private static HttpRequestMessage NewRequest<TBody>(HttpMethod method, string uri, TBody? body)
-    {
-        var request = new HttpRequestMessage(method, uri);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonApiMediaType));
-
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body, options: JsonOptions);
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue(JsonApiMediaType);
-        }
-
-        return request;
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await apiClient.SendAsync(request, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not AuthorizationDataUnavailableException && !cancellationToken.IsCancellationRequested)
-        {
-            throw new RoundRobinDataUnavailableException("The Round Robin store (Api) is unreachable.", ex);
-        }
-    }
-
-    private static void EnsureExpectedStatus(HttpResponseMessage response, params ReadOnlySpan<HttpStatusCode> expected)
-    {
-        if (!expected.Contains(response.StatusCode))
-        {
-            throw Unexpected(response);
-        }
-    }
-
-    private static RoundRobinDataUnavailableException Unexpected(HttpResponseMessage response) =>
-        new($"The Round Robin store (Api) returned an unexpected {(int)response.StatusCode} response.",
-            ApiFailure.Unexpected(response));
-
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken) =>
-        (await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken))!;
 
     /// <remarks>Each error becomes a <see cref="FormError"/> on the field its pointer ends in, worded with the Api's own detail (or title), so a rejection the client check let through reads the same as one it caught.</remarks>
     private static async Task<IReadOnlyList<FormError>> ReadFieldErrorsAsync(

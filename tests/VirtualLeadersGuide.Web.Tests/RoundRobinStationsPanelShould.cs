@@ -197,7 +197,7 @@ public class RoundRobinStationsPanelShould : BunitContext
     }
 
     [Fact]
-    public async Task RaiseStale_WhenTheSectionIsAlreadyAStationElsewhere()
+    public async Task RaiseStaleAndSayTheSectionIsAlreadyAStation_WhenTheSectionIsAlreadyAStationElsewhere()
     {
         var handler = new StubHttpMessageHandler(_ => Json(HttpStatusCode.Conflict, new
         {
@@ -209,6 +209,8 @@ public class RoundRobinStationsPanelShould : BunitContext
         ClickAdd(cut);
 
         cut.WaitForAssertion(() => Assert.Equal(1, _staleRaised));
+        Assert.Contains("That Section is already a Station.", cut.Markup);
+        Assert.DoesNotContain("can no longer be added", cut.Markup);
     }
 
     [Fact]

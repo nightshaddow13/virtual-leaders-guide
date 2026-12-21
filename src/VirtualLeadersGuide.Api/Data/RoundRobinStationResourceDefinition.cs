@@ -1,10 +1,8 @@
-using System.Collections.Immutable;
 using JsonApiDotNetCore.Configuration;
 using JsonApiDotNetCore.Errors;
 using JsonApiDotNetCore.Middleware;
 using JsonApiDotNetCore.Queries.Expressions;
 using JsonApiDotNetCore.Resources;
-using JsonApiDotNetCore.Resources.Annotations;
 using Microsoft.EntityFrameworkCore;
 using VirtualLeadersGuide.Api.Authorization;
 
@@ -30,9 +28,6 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </remarks>
 public sealed class RoundRobinStationResourceDefinition : JsonApiResourceDefinition<RoundRobinStation, Guid>
 {
-    /// <remarks>See <see cref="ActivityResourceDefinition.NoEventSentinel"/> for why this sentinel is safe.</remarks>
-    private static readonly Guid NoEventSentinel = Guid.Empty;
-
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly VirtualLeadersGuideDbContext _dbContext;
 
@@ -49,43 +44,12 @@ public sealed class RoundRobinStationResourceDefinition : JsonApiResourceDefinit
     }
 
     /// <inheritdoc/>
-    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter)
-    {
-        var policy = CurrentPolicy();
-        if (policy.IsAdmin)
-        {
-            return existingFilter;
-        }
+    public override FilterExpression? OnApplyFilter(FilterExpression? existingFilter) =>
+        JsonApiResourceDefinitionHelpers.ScopeReadsToAssignedEvents(
+            existingFilter, CurrentPolicy(), _httpContextAccessor, nameof(RoundRobinStationResourceDefinition), ResourceType,
+            nameof(RoundRobinStation.EventId), StoredEventId, ForbiddenException);
 
-        IJsonApiRequest request = JsonApiResourceDefinitionHelpers.GetRequest(_httpContextAccessor, nameof(RoundRobinStationResourceDefinition));
-        if (request.PrimaryId is not null)
-        {
-            if (!policy.CanRead(StoredEventId(Guid.Parse(request.PrimaryId))))
-            {
-                throw ForbiddenException();
-            }
-
-            return existingFilter;
-        }
-
-        return JsonApiResourceDefinitionHelpers.And(existingFilter, BuildAssignedEventsFilter(policy));
-    }
-
-    private FilterExpression BuildAssignedEventsFilter(RoundRobinAccessPolicy policy)
-    {
-        AttrAttribute eventIdAttribute = ResourceType.GetAttributeByPropertyName(nameof(RoundRobinStation.EventId));
-        var eventIdChain = new ResourceFieldChainExpression(eventIdAttribute);
-
-        IImmutableSet<LiteralConstantExpression> constants = policy.AssignedEventIds.Count == 0
-            ? ImmutableHashSet.Create(new LiteralConstantExpression(NoEventSentinel))
-            : policy.AssignedEventIds
-                .Select(eventId => new LiteralConstantExpression(eventId))
-                .ToImmutableHashSet();
-
-        return new AnyExpression(eventIdChain, constants);
-    }
-
-    /// <remarks>A missing row resolves to <see cref="NoEventSentinel"/>, failing every non-Admin's read.</remarks>
+    /// <remarks>A missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>, failing every non-Admin's read.</remarks>
     private Guid StoredEventId(Guid stationId) =>
         _dbContext.RoundRobinStations.AsNoTracking()
             .Where(station => station.Id == stationId)
@@ -110,7 +74,7 @@ public sealed class RoundRobinStationResourceDefinition : JsonApiResourceDefinit
 
     /// <remarks>
     /// <paramref name="resource"/> is JsonApiDotNetCore's id-only placeholder here, so the Event is read from the
-    /// stored row. A missing row resolves to <see cref="NoEventSentinel"/>: a non-Admin gets 403 and learns nothing,
+    /// stored row. A missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>: a non-Admin gets 403 and learns nothing,
     /// an Admin falls through to JsonApiDotNetCore's own 404.
     /// </remarks>
     private async Task DeleteAsync(RoundRobinStation resource, CancellationToken cancellationToken)
@@ -124,7 +88,7 @@ public sealed class RoundRobinStationResourceDefinition : JsonApiResourceDefinit
 
     /// <remarks>
     /// The Event comes from the Round Robin the caller names. A missing one resolves to
-    /// <see cref="NoEventSentinel"/>: a non-Admin gets 403 and learns nothing, an Admin gets the 422. The Section
+    /// <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>: a non-Admin gets 403 and learns nothing, an Admin gets the 422. The Section
     /// check then runs before the duplicate check, so a Section that can't be a Station here is never reported as
     /// one that already is.
     /// </remarks>
@@ -134,7 +98,7 @@ public sealed class RoundRobinStationResourceDefinition : JsonApiResourceDefinit
             .Where(r => r.Id == resource.RoundRobinId)
             .Select(r => new RoundRobinScreen(r.EventId, r.TabId, r.SubTabId))
             .FirstOrDefaultAsync(cancellationToken);
-        Authorize(roundRobin?.EventId ?? NoEventSentinel);
+        Authorize(roundRobin?.EventId ?? JsonApiResourceDefinitionHelpers.NoEventSentinel);
 
         if (roundRobin is null)
         {
@@ -179,7 +143,11 @@ public sealed class RoundRobinStationResourceDefinition : JsonApiResourceDefinit
         }
     }
 
-    /// <remarks>One more than the highest, not the row count, so a new Station lands last even after a removal left a gap (ADR-0079).</remarks>
+    /// <remarks>
+    /// One more than the highest, not the row count, so a new Station lands last even after a removal left a gap
+    /// (ADR-0079). Two concurrent adds can read the same highest; the unique <c>(RoundRobinId, SortOrder)</c> index
+    /// rejects the second and <see cref="RoundRobinStationRepository"/> answers it with a 409.
+    /// </remarks>
     private async Task<int> NextSortOrderAsync(Guid roundRobinId, CancellationToken cancellationToken)
     {
         int? highest = await _dbContext.RoundRobinStations.AsNoTracking()

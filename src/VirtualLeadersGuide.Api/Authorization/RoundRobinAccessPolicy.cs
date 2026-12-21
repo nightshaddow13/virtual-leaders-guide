@@ -13,7 +13,7 @@ namespace VirtualLeadersGuide.Api.Authorization;
 /// because <see cref="EventAccessPolicy"/>'s write checks encode Event-<em>details</em> semantics (Admin-only,
 /// ADR-0031) that are deliberately wrong here.
 /// </remarks>
-public sealed class RoundRobinAccessPolicy
+public sealed class RoundRobinAccessPolicy : IEventReadPolicy
 {
     private readonly EventAccessPolicy _eventPolicy;
 
@@ -21,13 +21,13 @@ public sealed class RoundRobinAccessPolicy
     /// <param name="user">The authenticated caller, as populated from the internal JWT (ADR-0007).</param>
     public RoundRobinAccessPolicy(ClaimsPrincipal user) => _eventPolicy = new EventAccessPolicy(user);
 
-    /// <summary>Whether this caller may read every Round Robin, not just ones on an assigned Event.</summary>
+    /// <inheritdoc/>
     public bool IsAdmin => _eventPolicy.IsAdmin;
 
-    /// <summary>The Event ids a Director claim assigns this caller to - empty for an Admin or a bare User.</summary>
+    /// <inheritdoc/>
     public IReadOnlySet<Guid> AssignedEventIds => _eventPolicy.AssignedEventIds;
 
-    /// <summary>Whether this caller may read a Round Robin on the Event identified by <paramref name="eventId"/>.</summary>
+    /// <inheritdoc/>
     public bool CanRead(Guid eventId) => _eventPolicy.CanRead(eventId);
 
     /// <summary>

@@ -81,7 +81,9 @@ public partial class RoundRobinStationsPanel
             }
 
             return outcome;
-        }, staleMessage: "That Section can no longer be added. The list has been refreshed.");
+        },
+        invalidMessage: "That Section can no longer be added. The list has been refreshed.",
+        duplicateMessage: "That Section is already a Station. The list has been refreshed.");
     }
 
     private async Task RemoveAsync(RoundRobinStationDto station) =>
@@ -94,10 +96,14 @@ public partial class RoundRobinStationsPanel
             }
 
             return outcome;
-        }, staleMessage: "");
+        });
 
-    /// <remarks>Shared by Add and Remove: disables the controls while the write is in flight, then maps its outcome to the panel's reaction.</remarks>
-    private async Task WriteAsync(Func<Task<RoundRobinStationWriteOutcome>> write, string staleMessage)
+    /// <remarks>
+    /// Shared by Add and Remove: disables the controls while the write is in flight, then maps its outcome to the
+    /// panel's reaction. The two messages are for the outcomes only Add can get, so Remove names neither.
+    /// </remarks>
+    private async Task WriteAsync(
+        Func<Task<RoundRobinStationWriteOutcome>> write, string? invalidMessage = null, string? duplicateMessage = null)
     {
         busy = true;
         message = null;
@@ -110,8 +116,11 @@ public partial class RoundRobinStationsPanel
                     await OnDenied.InvokeAsync();
                     return;
                 case RoundRobinStationWriteOutcome.Invalid:
+                    message = invalidMessage;
+                    await OnStale.InvokeAsync();
+                    return;
                 case RoundRobinStationWriteOutcome.AlreadyStation:
-                    message = staleMessage;
+                    message = duplicateMessage;
                     await OnStale.InvokeAsync();
                     return;
             }
