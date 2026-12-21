@@ -4,10 +4,11 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Radzen;
 using VirtualLeadersGuide.Web.Components.Pages;
+using VirtualLeadersGuide.Web.Components.Shared;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
-/// <remarks>Covers the Groups screen, <c>GroupList.razor.cs</c> (P7-2, #146).</remarks>
+/// <remarks>Covers the Groups screen, <c>GroupList.razor.cs</c> (P7-2, #146; P7-3, #147; renames P7-4, #148).</remarks>
 public class GroupListShould : BunitContext
 {
     /// <remarks>See <see cref="DashboardRenderingShould"/>'s constructor remarks.</remarks>
@@ -141,7 +142,7 @@ public class GroupListShould : BunitContext
     {
         IRenderedComponent<GroupList> cut = RenderReadyPage(Created(), "Den 2", "Den 1", "Webelos Patrol");
 
-        Assert.Equal(["Den 2", "Den 1", "Webelos Patrol"], cut.FindAll("li.grp-row").Select(row => row.TextContent));
+        Assert.Equal(["Den 2", "Den 1", "Webelos Patrol"], GroupNames(cut));
         Assert.Empty(cut.FindAll(".grp-empty"));
     }
 
@@ -192,7 +193,7 @@ public class GroupListShould : BunitContext
 
         Add(cut, "Den 1");
 
-        Assert.Equal(["Den 2", "Den 1"], cut.FindAll("li.grp-row").Select(row => row.TextContent));
+        Assert.Equal(["Den 2", "Den 1"], GroupNames(cut));
         Assert.StartsWith("2 GROUPS", cut.Find(".grp-caption").TextContent, StringComparison.Ordinal);
     }
 
@@ -203,8 +204,102 @@ public class GroupListShould : BunitContext
 
         Add(cut, "den 4");
 
-        Assert.Equal(["Den 4"], cut.FindAll("li.grp-row").Select(row => row.TextContent));
+        Assert.Equal(["Den 4"], GroupNames(cut));
     }
+
+    [Fact]
+    public void OpenOnlyOneEditor_WhenASecondRowIsToldToRename_ForStartEditing()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(Created(), "Den 1", "Den 2");
+
+        OpenRename(cut, "Den 1");
+        OpenRename(cut, "Den 2");
+
+        Assert.Single(cut.FindAll("form.grp-rename"));
+        Assert.Equal("Den 2", RenameInput(cut).GetAttribute("value"));
+        Assert.Equal(["Den 1"], GroupNames(cut));
+        Assert.NotNull(cut.Find("button[aria-label='Rename Den 1']"));
+    }
+
+    [Fact]
+    public void KeepTheOpenEditor_WhenAnEarlierRowsEditEndsLate_ForEndEditing()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(Created(), "Den 1", "Den 2");
+        OpenRename(cut, "Den 1");
+        OpenRename(cut, "Den 2");
+        GroupRow first = cut.FindComponents<GroupRow>()[0].Instance;
+
+        cut.InvokeAsync(() => first.OnEditEnded.InvokeAsync()).GetAwaiter().GetResult();
+
+        Assert.Equal("Den 2", RenameInput(cut).GetAttribute("value"));
+    }
+
+    [Fact]
+    public void ReplaceTheNameAndNotify_WhenTheRenameSucceeds_ForOnRenamed()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent), "Den 1", "Den 2");
+
+        OpenRename(cut, "Den 1");
+        RenameInput(cut).Input("Den 5");
+        cut.Find("form.grp-rename").Submit();
+
+        Assert.Equal(["Den 5", "Den 2"], GroupNames(cut));
+        Assert.Empty(cut.FindAll("form.grp-rename"));
+        NotificationMessage message = Assert.Single(Services.GetRequiredService<NotificationService>().Messages);
+        Assert.Equal("Group renamed", message.Summary);
+        Assert.Equal(NotificationSeverity.Success, message.Severity);
+    }
+
+    [Fact]
+    public void KeepTheEditorAndTheList_WhenTheRenameConflicts_ForOnRenamed()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.Conflict), "Den 3", "Den 4");
+
+        OpenRename(cut, "Den 3");
+        RenameInput(cut).Input("den 4");
+        cut.Find("form.grp-rename").Submit();
+
+        Assert.Equal("den 4", RenameInput(cut).GetAttribute("value"));
+        Assert.Equal(["Den 4"], GroupNames(cut));
+    }
+
+    [Fact]
+    public void DropTheRowAndUpdateTheCaption_WhenTheGroupNoLongerExists_ForOnGone()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound), "Den 1", "Den 2");
+
+        OpenRename(cut, "Den 1");
+        RenameInput(cut).Input("Den 5");
+        cut.Find("form.grp-rename").Submit();
+
+        Assert.Equal(["Den 2"], GroupNames(cut));
+        Assert.Empty(cut.FindAll("form.grp-rename"));
+        Assert.StartsWith("1 GROUP ", cut.Find(".grp-caption").TextContent, StringComparison.Ordinal);
+        NotificationMessage message = Assert.Single(Services.GetRequiredService<NotificationService>().Messages);
+        Assert.Equal("That Group no longer exists.", message.Summary);
+        Assert.Equal(NotificationSeverity.Warning, message.Severity);
+    }
+
+    [Fact]
+    public void ShowDenied_WhenApiRespondsWithForbiddenOnRename_ForOnDenied()
+    {
+        IRenderedComponent<GroupList> cut = RenderReadyPage(StubHttpMessageHandler.RespondingWith(HttpStatusCode.Forbidden), "Den 1");
+
+        OpenRename(cut, "Den 1");
+        RenameInput(cut).Input("Den 5");
+        cut.Find("form.grp-rename").Submit();
+
+        Assert.Contains("You don't have access to this Event", cut.Markup, StringComparison.Ordinal);
+    }
+
+    private static IEnumerable<string> GroupNames(IRenderedComponent<GroupList> cut) =>
+        cut.FindAll("li.grp-row .grp-name").Select(name => name.TextContent);
+
+    private static void OpenRename(IRenderedComponent<GroupList> cut, string groupName) =>
+        cut.Find($"button[aria-label='Rename {groupName}']").Click();
+
+    private static AngleSharp.Dom.IElement RenameInput(IRenderedComponent<GroupList> cut) =>
+        cut.Find("form.grp-rename input");
 
     private static void Add(IRenderedComponent<GroupList> cut, string name)
     {

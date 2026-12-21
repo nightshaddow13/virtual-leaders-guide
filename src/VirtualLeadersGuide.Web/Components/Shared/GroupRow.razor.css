@@ -1,0 +1,78 @@
+/* One Group in the Groups screen's list, and its inline rename editor (P7-3, #147; P7-4, #148; wireframe 7a; ADR-0040). */
+
+.grp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5625rem 0.6875rem;
+    font-size: 0.78rem;
+    color: var(--vlg-ink);
+}
+
+.grp-row + .grp-row {
+    border-top: 1px solid var(--vlg-line);
+}
+
+.grp-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.grp-action {
+    font: inherit;
+    font-size: 0.69rem;
+    padding: 0.125rem 0;
+    border: 0;
+    border-radius: var(--vlg-radius);
+    background: none;
+    color: var(--vlg-dusk);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+/* The editor replaces the name, so the row takes the tint and the form fills it. */
+
+.grp-row-editing {
+    background: var(--vlg-moss-tint);
+}
+
+.grp-rename {
+    flex: 1;
+    min-width: 0;
+}
+
+.grp-rename-fields {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.grp-rename ::deep .grp-rename-input {
+    flex: 1;
+    min-width: 0;
+    max-width: 13.75rem;
+}
+
+.grp-rename-has-error ::deep .grp-rename-input {
+    border-color: var(--vlg-clay);
+}
+
+.grp-rename-error {
+    display: block;
+    margin: 0.375rem 0 0;
+    font-size: 0.66rem;
+    color: var(--vlg-clay);
+}
+
+/* The field's label is for assistive technology only: the row already names the Group. */
+
+.grp-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

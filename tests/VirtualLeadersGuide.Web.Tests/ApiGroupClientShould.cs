@@ -4,7 +4,7 @@ using VirtualLeadersGuide.Web.Groups;
 
 namespace VirtualLeadersGuide.Web.Tests;
 
-/// <remarks>Covers <see cref="ApiGroupClient"/>'s request shape and its status-to-outcome mapping (P7-2, #146).</remarks>
+/// <remarks>Covers <see cref="ApiGroupClient"/>'s request shape and its status-to-outcome mapping (P7-2, #146; renames P7-4, #148).</remarks>
 public class ApiGroupClientShould
 {
     [Fact]
@@ -190,5 +190,83 @@ public class ApiGroupClientShould
 
         await Assert.ThrowsAsync<GroupDataUnavailableException>(
             () => ApiClientTestFactory.CreateGroupClient(handler).CreateAsync(Guid.NewGuid(), "Den 1", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PatchOnlyTheIdAndTheTrimmedName_WhenRenaming_ForRenameAsync()
+    {
+        var groupId = Guid.NewGuid();
+        HttpMethod? method = null;
+        string? path = null;
+        string? body = null;
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            method = request.Method;
+            path = request.RequestUri!.AbsolutePath;
+            body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+
+        await ApiClientTestFactory.CreateGroupClient(handler).RenameAsync(groupId, "  Den 5  ", CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Patch, method);
+        Assert.Equal($"/api/groups/{groupId}", path);
+        using JsonDocument document = JsonDocument.Parse(body!);
+        JsonElement data = document.RootElement.GetProperty("data");
+        Assert.Equal("groups", data.GetProperty("type").GetString());
+        Assert.Equal(groupId.ToString(), data.GetProperty("id").GetString());
+        JsonElement attributes = data.GetProperty("attributes");
+        Assert.Equal(["name"], attributes.EnumerateObject().Select(property => property.Name));
+        Assert.Equal("Den 5", attributes.GetProperty("name").GetString());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent, GroupWriteOutcome.Success)]
+    [InlineData(HttpStatusCode.OK, GroupWriteOutcome.Success)]
+    [InlineData(HttpStatusCode.Forbidden, GroupWriteOutcome.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound, GroupWriteOutcome.NotFound)]
+    [InlineData(HttpStatusCode.Conflict, GroupWriteOutcome.Conflict)]
+    public async Task ReturnTheMatchingOutcome_WhenApiAnswersTheRename_ForRenameAsync(HttpStatusCode status, GroupWriteOutcome expected)
+    {
+        var handler = StubHttpMessageHandler.RespondingWith(status);
+
+        (GroupWriteOutcome outcome, IReadOnlyList<string> pointers) =
+            await ApiClientTestFactory.CreateGroupClient(handler).RenameAsync(Guid.NewGuid(), "Den 5", CancellationToken.None);
+
+        Assert.Equal(expected, outcome);
+        Assert.Empty(pointers);
+    }
+
+    [Fact]
+    public async Task ReturnTheErrorPointers_WhenApiRejectsTheRenameAsInvalid_ForRenameAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.UnprocessableEntity, new
+        {
+            errors = new[] { new { status = "422", title = "Input validation failed.", source = new { pointer = "/data/attributes/name" } } }
+        });
+
+        (GroupWriteOutcome outcome, IReadOnlyList<string> pointers) =
+            await ApiClientTestFactory.CreateGroupClient(handler).RenameAsync(Guid.NewGuid(), "Den 5", CancellationToken.None);
+
+        Assert.Equal(GroupWriteOutcome.Invalid, outcome);
+        Assert.Equal(["/data/attributes/name"], pointers);
+    }
+
+    [Fact]
+    public async Task ThrowGroupDataUnavailableException_WhenApiRespondsWithAnUnexpectedStatus_ForRenameAsync()
+    {
+        var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError);
+
+        await Assert.ThrowsAsync<GroupDataUnavailableException>(
+            () => ApiClientTestFactory.CreateGroupClient(handler).RenameAsync(Guid.NewGuid(), "Den 5", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ThrowGroupDataUnavailableException_WhenApiIsUnreachable_ForRenameAsync()
+    {
+        var handler = StubHttpMessageHandler.ThrowingOn(() => new HttpRequestException("simulated Api outage"));
+
+        await Assert.ThrowsAsync<GroupDataUnavailableException>(
+            () => ApiClientTestFactory.CreateGroupClient(handler).RenameAsync(Guid.NewGuid(), "Den 5", CancellationToken.None));
     }
 }
