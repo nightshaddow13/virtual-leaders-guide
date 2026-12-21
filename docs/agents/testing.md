@@ -33,12 +33,26 @@ Judge a run by its exit code. E2E can print `Passed!` and still fail its end-of-
 
 Run the AppHost from the checkout under test and drive it in Chrome. Stop it again before any E2E run.
 
-- **Admin: ask the user to sign in when you need it.** Check the page first, as an earlier session may still be
-  signed in. If it isn't, or you signed it out, ask them. Don't wait until the end of the run to say so.
-- **Director and other roles: use the E2E fixture accounts**, which exist once E2E has run against this checkout's
-  volume. Emails are in `tests/VirtualLeadersGuide.E2E.Tests/AspireE2EFixture.cs` and the password in
-  `TestCredentials.cs`. Don't ask the user for these; they may not know them.
+- **Start the stack with the script**, from the checkout under test, in PowerShell:
+  `.\.claude\skills\run-tests\start-exploratory-stack.ps1`. It runs the AppHost in the background with the fixture
+  Admin (`e2e-admin@example.test`) on the Admin allowlist for that run only (a runtime argument, nothing saved),
+  waits for the web app and the Api, creates the fixture Admin if this volume lacks it, and prints the URLs. It
+  refuses to start while anything from this checkout is running: ask the user before stopping that. Stop it
+  afterwards with `Get-Process VirtualLeadersGuide.AppHost | Stop-Process`.
+- **Sign in with the fixture accounts**, not the user's own: they are test accounts on a local dev host, so you may
+  sign in yourself. Emails are in `tests/VirtualLeadersGuide.E2E.Tests/AspireE2EFixture.cs` (Admin, Director, no-role)
+  and the password in `TestCredentials.cs`. Don't ask the user for these; they may not know them, and don't repeat
+  the password in chat. The user's own Admin is only in a volume they seeded it into (`tools/VirtualLeadersGuide.Tools.SeedUser`
+  prompts for the password, which only they can type; `--password-env` is for throwaway test accounts), so a sign-in
+  with their credentials can fail on a fresh checkout. To use it anyway, ask them to sign in.
+- **Give a Director an Event** by adding the fixture Director in the Event editor's Directors section as Admin,
+  then sign out and in as them.
 - **Make your own data.** Create throwaway Events rather than changing the user's, and ask before deleting them.
+  Don't prefix their names with `e2e-`: the E2E cleanup sweeps those. Fast ways to drive the Blazor forms with
+  Chrome: set a plain input with JavaScript (assign `value`, dispatch `input` and `change`, then click the button by
+  its text); the Placement builder's Tab/Sub Tab/Section fields need a real `Tab` keypress after typing, so focus
+  them by id (`#PlacementTab`, `#PlacementSubTab`, `#PlacementSection`) and use the `type` and `key` actions. The
+  layout shifts as the pickers open, so click by id or text rather than by coordinates.
 
 ## When the stack doesn't come up
 

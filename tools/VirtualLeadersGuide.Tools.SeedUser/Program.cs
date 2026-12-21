@@ -36,9 +36,17 @@ if (string.IsNullOrWhiteSpace(email))
     return 1;
 }
 
-Console.Write($"Password for {email}: ");
-string password = ReadMaskedLine();
-Console.WriteLine();
+string password;
+if (options.TryGetValue("password-env", out string? passwordVariable) && !string.IsNullOrWhiteSpace(passwordVariable))
+{
+    password = Environment.GetEnvironmentVariable(passwordVariable) ?? "";
+}
+else
+{
+    Console.Write($"Password for {email}: ");
+    password = ReadMaskedLine();
+    Console.WriteLine();
+}
 
 if (string.IsNullOrWhiteSpace(password))
 {
@@ -122,8 +130,11 @@ static void PrintUsage()
     Console.WriteLine("  --email     Optional. Prompted for if omitted.");
     Console.WriteLine("  --api-url   Optional. Defaults to http://localhost:5058 (Api's local launch profile port).");
     Console.WriteLine();
-    Console.WriteLine("The password is always prompted for interactively, masked - never pass it as a");
-    Console.WriteLine("command-line argument, or it ends up in shell history.");
+    Console.WriteLine("  --password-env  Optional. Name of an environment variable holding the password, for a");
+    Console.WriteLine("              non-interactive run (a throwaway test account, e.g. the E2E fixture Admin).");
+    Console.WriteLine();
+    Console.WriteLine("Without --password-env the password is prompted for interactively, masked. Never pass it");
+    Console.WriteLine("as a command-line argument, or it ends up in shell history.");
 }
 
 static string ReadMaskedLine()
