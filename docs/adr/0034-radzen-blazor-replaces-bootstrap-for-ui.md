@@ -128,9 +128,8 @@ The first alias block covered the hue and text tokens but not Radzen's neutral s
 - `--rz-info*` is aliased onto `--vlg-dusk`, `--rz-secondary*` onto `--vlg-campfire`, and
   `--rz-on-info/-secondary/-success/-warning/-danger` onto `--vlg-on-primary`. Radzen's white text was unreadable
   on the lighter dark-theme hues, as was the pink of its focused grid cells.
-- `app.css` overrides Radzen selectors, not tokens, in one place at this amendment (a second came with P14-2,
-  #243, below): the outlined and text variants of the Light
-  style. Radzen uses `--rz-base-200` there as a text colour, and no single value works as both that and a fill.
+- `app.css` overrides Radzen selectors, not tokens: the outlined and text variants of the Light
+  style (P14-2, #243, below adds another). Radzen uses `--rz-base-200` there as a text colour, and no single value works as both that and a fill.
 - Two new token pairs: `--vlg-ink-strong` for the top of the neutral scale, and `--vlg-scrim` for the dialog
   backdrop, which has to darken the page in both themes.
 

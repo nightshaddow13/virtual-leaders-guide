@@ -320,8 +320,8 @@ public abstract class E2ETestBase : PageTest
     }
 
     /// <summary>
-    /// Sets a 1920x1080 window. Wide enough that a dialog pushed off centre by the page's centred main column
-    /// shows clearly (about 408px at this width, 88px at the default 1280); see <see cref="ExpectDialogCentredAsync"/>.
+    /// Sets a 1920x1080 window, wide enough that a dialog pushed off centre by the page's centred main column
+    /// shows clearly; see <see cref="ExpectDialogCentredAsync"/>.
     /// </summary>
     protected Task UseWideViewportAsync() => Page.SetViewportSizeAsync(1920, 1080);
 

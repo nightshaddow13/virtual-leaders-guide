@@ -75,7 +75,6 @@ public class InfoPageManagementScenarios : E2ETestBase
                 InteractiveVisible());
         });
 
-    /// <remarks>The editor hosts its own <c>RadzenComponents</c>, so its dialog is a separate layout case from the list's (P14-2, #243).</remarks>
     [Fact(DisplayName = "Given an existing InfoPage, when an Admin deletes it from its edit page, then the confirmation opens centred and the page is removed from the list")]
     public async Task GivenAnExistingInfoPage_WhenAnAdminDeletesItFromItsEditPage_ThenTheConfirmationOpensCentredAndThePageIsRemovedFromTheList() =>
         await RunAsync(async () =>

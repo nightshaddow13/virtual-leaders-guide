@@ -321,8 +321,8 @@
     --rz-outline-color: var(--vlg-focus);
 }
 
-/* Radzen selectors are overridden, rather than tokens, in two places (ADR-0034). First, the P2-24 amendment: the
-   outlined and text variants of the Light style use --rz-base-200, a fill colour, as their text colour. */
+/* Radzen selectors overridden rather than tokens (ADR-0034). P2-24 amendment: the outlined and text variants of
+   the Light style use --rz-base-200, a fill colour, as their text colour. */
 .rz-variant-outlined.rz-badge-light.rz-shade-default,
 .rz-button.rz-variant-outlined.rz-light.rz-shade-default {
     color: var(--vlg-ink-muted);
@@ -334,9 +334,7 @@
     color: var(--vlg-ink-muted);
 }
 
-/* Second, the P14-2 amendment (#243): Radzen's dialog wrapper is fixed and full-width but sets no inline inset, so
-   it starts wherever <RadzenComponents /> sits in flow - inside .vlg-main's centred column - pushing every dialog
-   right of centre. */
+/* Dialogs open right of centre without this (ADR-0034, P14-2 amendment). */
 .rz-dialog-wrapper {
     inset-inline-start: 0;
 }
