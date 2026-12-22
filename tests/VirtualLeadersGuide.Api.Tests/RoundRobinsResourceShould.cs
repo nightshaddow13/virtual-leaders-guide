@@ -647,6 +647,79 @@ public class RoundRobinsResourceShould : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task DeleteOnlyTheBreaksWithNoSessionAfterThem_WhenTheSessionCountIsLowered_ForPatch()
+    {
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(_event.Id, _tab.Id);
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, roundRobin.Id, afterSession: 1);
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, roundRobin.Id, afterSession: 2);
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, roundRobin.Id, afterSession: 3);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, roundRobin.Id, new Dictionary<string, object?> { ["sessionCount"] = 3 });
+
+        AssertUpdated(response);
+        await WithDbAsync(async db =>
+            Assert.Equal([1, 2], await db.RoundRobinBreaks.AsNoTracking().OrderBy(b => b.AfterSession).Select(b => b.AfterSession).ToListAsync()));
+    }
+
+    [Fact]
+    public async Task KeepEveryBreak_WhenOnlyTheNameChanges_ForPatch()
+    {
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(_event.Id, _tab.Id);
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, roundRobin.Id, afterSession: 3);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, roundRobin.Id, new Dictionary<string, object?> { ["name"] = "Morning" });
+
+        AssertUpdated(response);
+        await WithDbAsync(async db => Assert.Single(await db.RoundRobinBreaks.AsNoTracking().ToListAsync()));
+    }
+
+    [Fact]
+    public async Task KeepEveryBreak_WhenTheSessionCountIsRefused_ForPatch()
+    {
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(_event.Id, _tab.Id);
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, roundRobin.Id, afterSession: 3);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, roundRobin.Id, new Dictionary<string, object?> { ["sessionCount"] = 0 });
+
+        await AssertUnprocessableAsync(response, "/data/attributes/sessionCount");
+        await WithDbAsync(async db => Assert.Single(await db.RoundRobinBreaks.AsNoTracking().ToListAsync()));
+    }
+
+    [Fact]
+    public async Task RejectWithUnprocessableEntity_WhenTheStoredBreaksPushTheLastSessionPastTheEvent_ForPatch()
+    {
+        Event bounded = await _factory.CreateEventAsync(startsAt: Morning, endsAt: Morning.AddMinutes(175));
+        Tab tab = await _factory.CreateTabAsync(bounded.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(bounded.Id, tab.Id, sessionCount: 3);
+        await _factory.CreateRoundRobinBreakAsync(bounded.Id, roundRobin.Id, afterSession: 1, minutes: 30);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage fits = await PatchAsync(client, roundRobin.Id, new Dictionary<string, object?> { ["sessionMinutes"] = 45 });
+        HttpResponseMessage tooLong = await PatchAsync(client, roundRobin.Id, new Dictionary<string, object?> { ["sessionMinutes"] = 50 });
+
+        AssertUpdated(fits);
+        await AssertUnprocessableAsync(tooLong, "/data/attributes/startsAt");
+        await WithDbAsync(async db => Assert.Equal(45, (await db.RoundRobins.AsNoTracking().SingleAsync()).SessionMinutes));
+    }
+
+    [Fact]
+    public async Task IgnoreABreakThatTheLoweredCountLeavesBehind_WhenCheckingTheFit_ForPatch()
+    {
+        Event bounded = await _factory.CreateEventAsync(startsAt: Morning, endsAt: Morning.AddMinutes(175));
+        Tab tab = await _factory.CreateTabAsync(bounded.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(bounded.Id, tab.Id, sessionCount: 4);
+        await _factory.CreateRoundRobinBreakAsync(bounded.Id, roundRobin.Id, afterSession: 3, minutes: 120);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, roundRobin.Id, new Dictionary<string, object?> { ["sessionCount"] = 3 });
+
+        AssertUpdated(response);
+    }
+
     private static Task<HttpResponseMessage> PatchAsync(HttpClient client, Guid id, Dictionary<string, object?> attributes) =>
         SendAsync(client, HttpMethod.Patch, $"{Path}/{id}", new { data = new { type = "roundRobins", id = id.ToString(), attributes } });
 

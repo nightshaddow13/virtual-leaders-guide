@@ -1,3 +1,7 @@
+---
+status: amended by P7-18 (#247) - a Break replaces the changeover at its gap
+---
+
 # A Round Robin Session is computed from start/duration/gap, not a stored row
 
 A Round Robin (#144) needs a clock time for each Session to print on the grid. We store three numbers on the
@@ -34,3 +38,9 @@ count that could be reverse-derived from something else would make that intentio
   natural extension point if a future story needs it.
 - Editing `SessionMinutes`, `ChangeoverMinutes`, or `StartsAt` re-times every Session's *displayed* clock time
   immediately, with no migration or bulk-update step, since nothing is stored per Session to begin with.
+
+## Amendment (P7-18, #247)
+
+The gap after a Session is no longer always `ChangeoverMinutes`: where a Break follows Session n, the gap is that
+Break's `Minutes` in place of the changeover (ADR-0085). The start of Session n+1 is
+`start(n) + SessionMinutes + gap(n)`, so the "same changeover gap" consequence above holds only for gaps with no Break.

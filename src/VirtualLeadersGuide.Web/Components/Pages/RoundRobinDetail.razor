@@ -41,10 +41,17 @@
                 <RadzenBreadCrumbItem Text="@screenName.ToUpperInvariant()" />
             </RadzenBreadCrumb>
 
+            @if (BreaksNotSaved is > 0 && !noticeDismissed)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" AllowClose="true" Close="@(() => noticeDismissed = true)"
+                             Style="margin-block-end: 1rem;"
+                             Text="@($"The Round Robin was created, but {BreaksNotSaved} {(BreaksNotSaved == 1 ? "break wasn't" : "breaks weren't")} saved. Add {(BreaksNotSaved == 1 ? "it" : "them")} from Edit name & timing.")" />
+            }
+
             <div class="rrd-header">
                 <div>
                     <h1>@roundRobin!.Title</h1>
-                    <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone)</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone, Gaps)</RadzenText>
                 </div>
                 <RadzenButton Text="Edit name &amp; timing" ButtonStyle="ButtonStyle.Light" Click="@(() => EditTimingAsync(gate.Event))" />
             </div>
@@ -52,9 +59,9 @@
             <RadzenCard Variant="Variant.Outlined">
                 <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Sessions</RadzenText>
                 <ul class="rrd-sessions">
-                    @foreach (SessionSlot slot in SessionSchedule.Slots(roundRobin.StartsAt, roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount))
+                    @foreach (TimelineItem item in SessionSchedule.Timeline(SessionSchedule.Slots(roundRobin.StartsAt, roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount, Gaps), Gaps))
                     {
-                        <li><strong>Session @slot.Number</strong> @SessionSchedule.Range(slot, zone)</li>
+                        <li><strong>@(item.IsBreak ? item.Label : $"Session {item.Label}")</strong> @SessionSchedule.Range(item.Span, zone)</li>
                     }
                 </ul>
                 <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">The rotation grid is added in a later step.</RadzenText>
