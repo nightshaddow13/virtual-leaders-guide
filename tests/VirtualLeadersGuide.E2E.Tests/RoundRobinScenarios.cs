@@ -259,8 +259,8 @@ public class RoundRobinScenarios : E2ETestBase
             await Expect(Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = mine })).ToBeVisibleAsync(InteractiveVisible());
             await Expect(Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = theirs })).ToHaveCountAsync(0, InteractiveCount());
         });
-    [Fact(DisplayName = "Given the edit dialog, when a Break is added after Session 2, then the header shows the later end and the Break, and reopening shows it read-only")]
-    public async Task GivenARoundRobin_WhenABreakIsAdded_ThenTheHeaderNamesItAndItReopensReadOnly() =>
+    [Fact(DisplayName = "Given the edit dialog, when a Break is added after Session 2, then the header shows the later end and the Break, and reopening shows it editable")]
+    public async Task GivenARoundRobin_WhenABreakIsAdded_ThenTheHeaderNamesItAndItReopensEditable() =>
         await RunAsync(async () =>
         {
             await CreateRoundRobinForBreaksAsync("Break Host");
@@ -275,10 +275,58 @@ public class RoundRobinScenarios : E2ETestBase
             await Page.ReloadAsync();
             await OpenEditDialogAsync();
             await Expect(Page.Locator("#Break0Label")).ToHaveValueAsync("Snack break", InteractiveValue());
-            await Expect(Page.Locator("#Break0Minutes")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = InteractiveTimeoutMs });
-            await Expect(Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Remove this break" })).ToHaveCountAsync(0, InteractiveCount());
+            await Expect(Page.Locator("#Break0Minutes")).ToBeEnabledAsync(new LocatorAssertionsToBeEnabledOptions { Timeout = InteractiveTimeoutMs });
+            await Expect(Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Remove this break" })).ToHaveCountAsync(1, InteractiveCount());
         });
 
+    [Fact(DisplayName = "Given a saved Break, when its length and label are changed, then the header shows the new end and the new label")]
+    public async Task GivenASavedBreak_WhenItsLengthAndLabelAreChanged_ThenTheHeaderShowsThem() =>
+        await RunAsync(async () =>
+        {
+            await CreateRoundRobinForBreaksAsync("Break Edit Host");
+            await OpenEditDialogAsync();
+            await AddBreakAsync("2", "30", "Snack break");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(5, InteractiveCount());
+
+            await OpenEditDialogAsync();
+            await Page.Locator("#Break0Minutes").FillAsync("45");
+            await Page.Locator("#Break0Minutes").PressAsync("Tab");
+            await Page.Locator("#Break0Label").FillAsync("Lunch");
+            await Expect(Page.Locator(".rz-dialog .rrt-slots")).ToContainTextAsync("Lunch · 10:25–11:10", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator(".rz-text-overline").First).ToContainTextAsync("LUNCH 10:25–11:10", InteractiveContainText());
+            await Page.ReloadAsync();
+            await OpenEditDialogAsync();
+            await Expect(Page.Locator("#Break0Minutes")).ToHaveValueAsync("45", InteractiveValue());
+            await Expect(Page.Locator("#Break0Label")).ToHaveValueAsync("Lunch", InteractiveValue());
+        });
+
+    [Fact(DisplayName = "Given a saved Break that only fits the Event while it is there, when it is removed and the sessions are lengthened in one save, then the save succeeds and the Break is gone")]
+    public async Task GivenASavedBreak_WhenItIsRemovedAndTheSessionsLengthened_ThenTheSaveSucceedsAndTheBreakIsGone() =>
+        await RunAsync(async () =>
+        {
+            await CreateRoundRobinForBreaksAsync("Break Remove Host");
+            await OpenEditDialogAsync();
+            await Page.Locator("#RoundRobinStartsAt").FillAsync("2028-06-14T13:00");
+            await AddBreakAsync("2", "60", "Lunch");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(5, InteractiveCount());
+
+            await OpenEditDialogAsync();
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Remove this break" }).ClickAsync();
+            await Page.Locator("#RoundRobinSessionMinutes").FillAsync("44");
+            await Page.Locator("#RoundRobinSessionMinutes").PressAsync("Tab");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(4, InteractiveCount());
+            await Page.ReloadAsync();
+            await Expect(Page.GetByText("Lunch")).ToHaveCountAsync(0, InteractiveCount());
+            await OpenEditDialogAsync();
+            await Expect(Page.Locator(".rz-dialog")).ToContainTextAsync("Breaks · none", InteractiveContainText());
+            await Expect(Page.Locator("#RoundRobinSessionMinutes")).ToHaveValueAsync("44", InteractiveValue());
+        });
     [Fact(DisplayName = "Given a Round Robin near the Event's end, when a Break pushes it past the end, then the dialog explains and nothing is saved")]
     public async Task GivenARoundRobin_WhenABreakRunsPastTheEvent_ThenTheDialogExplainsAndSavesNothing() =>
         await RunAsync(async () =>

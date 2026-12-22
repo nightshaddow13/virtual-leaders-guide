@@ -10,15 +10,17 @@ using VirtualLeadersGuide.Contracts;
 namespace VirtualLeadersGuide.Api.Data;
 
 /// <summary>
-/// Enforces Admin/Director scoping on <c>/api/roundRobinBreaks</c> (P7-18, #247; ADR-0082) and validates a new Break:
-/// that its Round Robin exists, that it follows a Session that has a next one, its ranges, that the rotation still
-/// fits inside the Event, and that the gap isn't already taken.
+/// Enforces Admin/Director scoping on <c>/api/roundRobinBreaks</c> (P7-18, #247; VLG-1-7-19, #248; ADR-0082) and
+/// validates a new or changed Break: that its Round Robin exists, that it follows a Session that has a next one, its
+/// ranges, that the rotation still fits inside the Event, and that the gap isn't already taken.
 /// </summary>
 /// <remarks>
 /// Scoping mirrors <see cref="RoundRobinStationResourceDefinition"/>: a collection read is narrowed to the caller's
 /// assigned Events, a single-resource read outside them is a 403, and a write is authorized against the Event of the
-/// Round Robin the caller names - never an Event id the caller supplies, since <see cref="RoundRobinBreak.EventId"/>
-/// accepts none. Create exists today; Update and Delete arrive with P7-19 (#248).
+/// Round Robin the caller names (create) or the stored row's own Event (update, delete) - never an Event id the caller
+/// supplies, since <see cref="RoundRobinBreak.EventId"/> accepts none. Create, update and
+/// <see cref="WriteOperationKind.DeleteResource"/> exist. An update is checked the way a create is, against the
+/// <em>other</em> Breaks of its Round Robin (ADR-0085's amendment).
 /// </remarks>
 public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinition<RoundRobinBreak, Guid>
 {
@@ -58,8 +60,49 @@ public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinitio
         {
             await CreateAsync(resource, cancellationToken);
         }
+        else if (writeOperation == WriteOperationKind.UpdateResource)
+        {
+            await UpdateAsync(resource, cancellationToken);
+        }
+        else if (writeOperation == WriteOperationKind.DeleteResource)
+        {
+            await DeleteAsync(resource, cancellationToken);
+        }
 
         await base.OnWritingAsync(resource, writeOperation, cancellationToken);
+    }
+
+    /// <remarks>
+    /// <paramref name="resource"/> is JsonApiDotNetCore's id-only placeholder here, so the Event is read from the
+    /// stored row. A missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>: a non-Admin
+    /// gets 403 and learns nothing, an Admin falls through to JsonApiDotNetCore's own 404.
+    /// </remarks>
+    private async Task DeleteAsync(RoundRobinBreak resource, CancellationToken cancellationToken)
+    {
+        Guid eventId = await _dbContext.RoundRobinBreaks.AsNoTracking()
+            .Where(b => b.Id == resource.Id)
+            .Select(b => b.EventId)
+            .FirstOrDefaultAsync(cancellationToken);
+        Authorize(eventId);
+    }
+
+    /// <remarks>
+    /// <paramref name="resource"/> is the tracked stored row with the request's attributes already copied over it, so
+    /// the checks see the merged values. The Event is the stored row's, never the caller's, and the Round Robin can't
+    /// change (<see cref="RoundRobinBreak.RoundRobinId"/> is create-only). The gap check and the fit check look at the
+    /// <em>other</em> Breaks only, so a Break keeps its own gap and never collides with itself.
+    /// </remarks>
+    private async Task UpdateAsync(RoundRobinBreak resource, CancellationToken cancellationToken)
+    {
+        Guid eventId = await _dbContext.RoundRobinBreaks.AsNoTracking()
+            .Where(b => b.Id == resource.Id)
+            .Select(b => b.EventId)
+            .FirstOrDefaultAsync(cancellationToken);
+        Authorize(eventId);
+
+        RoundRobin roundRobin = await _dbContext.RoundRobins.AsNoTracking()
+            .FirstAsync(r => r.Id == resource.RoundRobinId, cancellationToken);
+        await ValidateAsync(resource, roundRobin, cancellationToken);
     }
 
     /// <remarks>
@@ -78,21 +121,27 @@ public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinitio
                 "Unknown Round Robin.", "A Break needs the Round Robin it belongs to.", "/data/attributes/roundRobinId");
         }
 
+        await ValidateAsync(resource, roundRobin, cancellationToken);
+
+        resource.EventId = roundRobin.EventId;
+    }
+
+    /// <remarks>Ranges first, then the gap against the other Breaks (409), then the fit counting them (422).</remarks>
+    private async Task ValidateAsync(RoundRobinBreak resource, RoundRobin roundRobin, CancellationToken cancellationToken)
+    {
         ValidateRanges(resource, roundRobin);
 
-        List<RoundRobinBreak> existing = await _dbContext.RoundRobinBreaks.AsNoTracking()
-            .Where(b => b.RoundRobinId == roundRobin.Id)
+        List<RoundRobinBreak> others = await _dbContext.RoundRobinBreaks.AsNoTracking()
+            .Where(b => b.RoundRobinId == roundRobin.Id && b.Id != resource.Id)
             .ToListAsync(cancellationToken);
 
-        if (existing.Any(b => b.AfterSession == resource.AfterSession))
+        if (others.Any(b => b.AfterSession == resource.AfterSession))
         {
             throw PlacementErrors.Conflict(
                 PlacementErrors.BreakExists, $"There is already a Break after Session {resource.AfterSession}.");
         }
 
-        await ValidateFitsInEventAsync(roundRobin, [.. existing, resource], cancellationToken);
-
-        resource.EventId = roundRobin.EventId;
+        await ValidateFitsInEventAsync(roundRobin, [.. others, resource], cancellationToken);
     }
 
     private static void ValidateRanges(RoundRobinBreak resource, RoundRobin roundRobin)

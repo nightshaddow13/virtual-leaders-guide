@@ -9,7 +9,7 @@ using VirtualLeadersGuide.Contracts;
 namespace VirtualLeadersGuide.Api.Tests;
 
 /// <remarks>
-/// Coverage for <c>/api/roundRobinBreaks</c> (P7-18, #247; ADR-0085, ADR-0082): scoping, that a Break follows a Session
+/// Coverage for <c>/api/roundRobinBreaks</c> (P7-18, #247; VLG-1-7-19, #248; ADR-0085, ADR-0082): scoping, that a Break follows a Session
 /// that has a next one, its ranges, that the rotation still fits inside the Event with the Break counted, and the
 /// duplicate-gap rule. The lost-race scenario can't be provoked with one client, so a SQLite trigger plays the
 /// concurrent Director who wins: just before the caller's insert it adds a Break after the same Session.
@@ -327,6 +327,271 @@ public class RoundRobinBreaksResourceShould : IAsyncLifetime
             document.RootElement.GetProperty("data").EnumerateArray()
                 .Select(row => row.GetProperty("attributes").GetProperty("afterSession").GetInt32()));
     }
+
+
+    // --- PATCH and DELETE (VLG-1-7-19, #248; ADR-0085's amendment) ---
+
+    [Fact]
+    public async Task ChangeTheGapLengthAndLabel_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 1, minutes: 20, label: "Water");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, afterSession: 3, minutes: 45, label: "  Lunch ");
+
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await WithDbAsync(async db =>
+        {
+            RoundRobinBreak stored = await db.RoundRobinBreaks.AsNoTracking().SingleAsync();
+            Assert.Equal((saved.Id, _event.Id, _roundRobin.Id, 3, 45, "Lunch"), (stored.Id, stored.EventId, stored.RoundRobinId, stored.AfterSession, stored.Minutes, stored.Label));
+        });
+    }
+
+    [Fact]
+    public async Task ClearTheLabel_WhenTheLabelIsBlank_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2, label: "Snack");
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, afterSession: 2, minutes: 30, label: "  ");
+
+        Assert.True(response.IsSuccessStatusCode);
+        await WithDbAsync(async db => Assert.Null((await db.RoundRobinBreaks.AsNoTracking().SingleAsync()).Label));
+    }
+
+    [Fact]
+    public async Task KeepTheGap_WhenOnlyTheLengthChanges_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2, minutes: 30);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, afterSession: 2, minutes: 50);
+
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await WithDbAsync(async db => Assert.Equal(50, (await db.RoundRobinBreaks.AsNoTracking().SingleAsync()).Minutes));
+    }
+
+    [Fact]
+    public async Task AcceptAMoveOntoTheGapAnotherBreakHasLeft_ForPatch()
+    {
+        RoundRobinBreak first = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 1);
+        RoundRobinBreak second = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage movedAway = await PatchAsync(client, second.Id, afterSession: 3, minutes: 30);
+        HttpResponseMessage movedOnto = await PatchAsync(client, first.Id, afterSession: 2, minutes: 30);
+
+        Assert.True(movedAway.IsSuccessStatusCode);
+        Assert.True(movedOnto.IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task RejectWithConflictAndChangeNothing_WhenTheGapAlreadyHasABreak_ForPatch()
+    {
+        RoundRobinBreak mover = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 1, minutes: 20);
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2, minutes: 30);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, mover.Id, afterSession: 2, minutes: 15);
+
+        await AssertConflictAsync(response, "break-exists");
+        await WithDbAsync(async db => Assert.Equal(
+            [(1, 20), (2, 30)],
+            (await db.RoundRobinBreaks.AsNoTracking().OrderBy(b => b.AfterSession).ToListAsync()).Select(b => (b.AfterSession, b.Minutes))));
+    }
+
+    [Theory]
+    [InlineData(0, 30, "/data/attributes/afterSession")]
+    [InlineData(4, 30, "/data/attributes/afterSession")]
+    [InlineData(2, 4, "/data/attributes/minutes")]
+    [InlineData(2, 121, "/data/attributes/minutes")]
+    public async Task RejectWithUnprocessableEntity_WhenTheGapOrLengthIsOutOfRange_ForPatch(int afterSession, int minutes, string pointer)
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2, minutes: 30);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, afterSession, minutes);
+
+        await AssertUnprocessableAsync(response, pointer);
+        await WithDbAsync(async db => Assert.Equal((2, 30), (await db.RoundRobinBreaks.AsNoTracking().Select(b => new ValueTuple<int, int>(b.AfterSession, b.Minutes)).SingleAsync())));
+    }
+
+    [Fact]
+    public async Task RejectWithUnprocessableEntity_WhenTheLabelIsTooLong_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, 2, 30, new string('x', RoundRobinBreakLimits.MaxLabelLength + 1));
+
+        await AssertUnprocessableAsync(response, "/data/attributes/label");
+    }
+
+    [Fact]
+    public async Task RejectWithUnprocessableEntity_WhenTheLongerBreakPushesTheLastSessionPastTheEvent_ForPatch()
+    {
+        Event bounded = await _factory.CreateEventAsync(startsAt: Morning, endsAt: Morning.AddMinutes(200));
+        Tab tab = await _factory.CreateTabAsync(bounded.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(bounded.Id, tab.Id);
+        await _factory.CreateRoundRobinBreakAsync(bounded.Id, roundRobin.Id, afterSession: 1, minutes: 20);
+        RoundRobinBreak other = await _factory.CreateRoundRobinBreakAsync(bounded.Id, roundRobin.Id, afterSession: 2, minutes: 10);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, other.Id, afterSession: 2, minutes: 40);
+
+        await AssertUnprocessableAsync(response, "/data/attributes/minutes");
+        await WithDbAsync(async db => Assert.Equal(10, (await db.RoundRobinBreaks.AsNoTracking().SingleAsync(b => b.Id == other.Id)).Minutes));
+    }
+
+    [Fact]
+    public async Task RejectAnAttemptToMoveTheBreakToAnotherRoundRobin_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        RoundRobin other = await _factory.CreateRoundRobinAsync(_event.Id, (await _factory.CreateTabAsync(_event.Id)).Id);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Patch, $"{Path}/{saved.Id}", new
+        {
+            data = new { type = "roundRobinBreaks", id = saved.Id, attributes = new { roundRobinId = other.Id } }
+        });
+
+        Assert.False(response.IsSuccessStatusCode);
+        await WithDbAsync(async db => Assert.Equal(_roundRobin.Id, (await db.RoundRobinBreaks.AsNoTracking().SingleAsync()).RoundRobinId));
+    }
+
+    [Fact]
+    public async Task Succeed_WhenAnAssignedDirectorPatches_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = DirectorClient(_event.Id);
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, 2, 45);
+
+        Assert.True(response.IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task RejectWithForbiddenAndChangeNothing_WhenAnUnassignedDirectorPatches_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2, minutes: 30);
+        using HttpClient client = DirectorClient(Guid.NewGuid());
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, 2, 45);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await WithDbAsync(async db => Assert.Equal(30, (await db.RoundRobinBreaks.AsNoTracking().SingleAsync()).Minutes));
+    }
+
+    [Fact]
+    public async Task RejectWithForbidden_WhenABareUserPatches_ForPatch()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = _factory.CreateUserClient(roleClaims: []);
+
+        HttpResponseMessage response = await PatchAsync(client, saved.Id, 2, 45);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnswerConflict_WhenAConcurrentDirectorTakesTheGapFirst_ForPatch()
+    {
+        RoundRobinBreak mover = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 1, minutes: 20);
+        RoundRobinBreak rival = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 3, minutes: 30);
+        await WithDbAsync(db => db.Database.ExecuteSqlRawAsync(
+            $"""
+            CREATE TRIGGER concurrent_move BEFORE UPDATE ON RoundRobinBreaks
+            WHEN NEW.Minutes = 15
+            BEGIN
+                UPDATE RoundRobinBreaks SET AfterSession = NEW.AfterSession WHERE Id = '{rival.Id.ToString().ToUpperInvariant()}';
+            END
+            """));
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await PatchAsync(client, mover.Id, afterSession: 2, minutes: 15);
+
+        await AssertConflictAsync(response, "break-exists");
+    }
+
+    [Fact]
+    public async Task RemoveTheBreakAndFreeItsGap_ForDelete()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"{Path}/{saved.Id}");
+        HttpResponseMessage added = await PostAsync(client, _roundRobin.Id, afterSession: 2, minutes: 15);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+    }
+
+    [Fact]
+    public async Task Succeed_WhenAnAssignedDirectorDeletes_ForDelete()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = DirectorClient(_event.Id);
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"{Path}/{saved.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectWithForbiddenAndKeepTheRow_WhenAnUnassignedDirectorDeletes_ForDelete()
+    {
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2);
+        using HttpClient client = DirectorClient(Guid.NewGuid());
+
+        HttpResponseMessage response = await SendAsync(client, HttpMethod.Delete, $"{Path}/{saved.Id}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await WithDbAsync(async db => Assert.True(await db.RoundRobinBreaks.AnyAsync()));
+    }
+
+    [Fact]
+    public async Task AnswerNotFoundToAnAdmin_AndForbiddenToADirector_WhenTheBreakIsMissing_ForDelete()
+    {
+        using HttpClient admin = AdminClient();
+        using HttpClient director = DirectorClient(_event.Id);
+
+        HttpResponseMessage asAdmin = await SendAsync(admin, HttpMethod.Delete, $"{Path}/{Guid.NewGuid()}");
+        HttpResponseMessage asDirector = await SendAsync(director, HttpMethod.Delete, $"{Path}/{Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.NotFound, asAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, asDirector.StatusCode);
+    }
+
+    [Fact]
+    public async Task LetALongerTimingFit_OnceTheBreakIsShortenedOrRemoved_ForTheRoundRobinPatch()
+    {
+        Event bounded = await _factory.CreateEventAsync(startsAt: Morning, endsAt: Morning.AddMinutes(235));
+        Tab tab = await _factory.CreateTabAsync(bounded.Id);
+        RoundRobin roundRobin = await _factory.CreateRoundRobinAsync(bounded.Id, tab.Id);
+        RoundRobinBreak saved = await _factory.CreateRoundRobinBreakAsync(bounded.Id, roundRobin.Id, afterSession: 2, minutes: 60);
+        using HttpClient client = AdminClient();
+
+        HttpResponseMessage refused = await PatchRoundRobinAsync(client, roundRobin.Id, sessionMinutes: 42);
+        HttpResponseMessage shortened = await PatchAsync(client, saved.Id, 2, 20);
+        HttpResponseMessage fitsNow = await PatchRoundRobinAsync(client, roundRobin.Id, sessionMinutes: 42);
+
+        await AssertUnprocessableAsync(refused, "/data/attributes/startsAt");
+        Assert.True(shortened.IsSuccessStatusCode);
+        Assert.True(fitsNow.IsSuccessStatusCode, await fitsNow.Content.ReadAsStringAsync());
+    }
+
+    private static Task<HttpResponseMessage> PatchAsync(
+        HttpClient client, Guid id, int afterSession, int minutes, string? label = null) =>
+        SendAsync(client, HttpMethod.Patch, $"{Path}/{id}", new
+        {
+            data = new { type = "roundRobinBreaks", id, attributes = new { afterSession, minutes, label } }
+        });
+
+    private static Task<HttpResponseMessage> PatchRoundRobinAsync(HttpClient client, Guid id, int sessionMinutes) =>
+        SendAsync(client, HttpMethod.Patch, $"/api/roundRobins/{id}", new
+        {
+            data = new { type = "roundRobins", id, attributes = new { sessionMinutes } }
+        });
 
     private HttpClient AdminClient() =>
         _factory.CreateUserClient(roleClaims: [ApiWebApplicationFactory.AdminRoleClaim()]);
