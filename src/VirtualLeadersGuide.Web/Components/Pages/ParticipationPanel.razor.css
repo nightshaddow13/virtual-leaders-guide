@@ -59,6 +59,7 @@
 }
 
 .rrp-detail {
+    margin-inline-start: 0.3em;
     font-size: 0.7rem;
     color: var(--vlg-ink-faint);
 }
