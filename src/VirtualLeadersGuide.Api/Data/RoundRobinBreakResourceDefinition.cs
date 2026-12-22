@@ -52,6 +52,12 @@ public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinitio
             .Select(b => b.EventId)
             .FirstOrDefault();
 
+    /// <remarks>A missing row resolves to <see cref="JsonApiResourceDefinitionHelpers.NoEventSentinel"/>.</remarks>
+    private async Task<Guid> StoredEventIdAsync(Guid breakId, CancellationToken cancellationToken) =>
+        await _dbContext.RoundRobinBreaks.AsNoTracking()
+            .Where(b => b.Id == breakId)
+            .Select(b => b.EventId)
+            .FirstOrDefaultAsync(cancellationToken);
     /// <inheritdoc/>
     public override async Task OnWritingAsync(
         RoundRobinBreak resource, WriteOperationKind writeOperation, CancellationToken cancellationToken)
@@ -79,10 +85,7 @@ public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinitio
     /// </remarks>
     private async Task DeleteAsync(RoundRobinBreak resource, CancellationToken cancellationToken)
     {
-        Guid eventId = await _dbContext.RoundRobinBreaks.AsNoTracking()
-            .Where(b => b.Id == resource.Id)
-            .Select(b => b.EventId)
-            .FirstOrDefaultAsync(cancellationToken);
+        Guid eventId = await StoredEventIdAsync(resource.Id, cancellationToken);
         Authorize(eventId);
     }
 
@@ -94,10 +97,7 @@ public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinitio
     /// </remarks>
     private async Task UpdateAsync(RoundRobinBreak resource, CancellationToken cancellationToken)
     {
-        Guid eventId = await _dbContext.RoundRobinBreaks.AsNoTracking()
-            .Where(b => b.Id == resource.Id)
-            .Select(b => b.EventId)
-            .FirstOrDefaultAsync(cancellationToken);
+        Guid eventId = await StoredEventIdAsync(resource.Id, cancellationToken);
         Authorize(eventId);
 
         RoundRobin roundRobin = await _dbContext.RoundRobins.AsNoTracking()
