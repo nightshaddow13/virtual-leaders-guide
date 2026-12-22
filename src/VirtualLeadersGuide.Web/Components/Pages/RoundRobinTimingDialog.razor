@@ -1,5 +1,5 @@
 @using VirtualLeadersGuide.Web.RoundRobins
-@* The create and edit timing dialog (wireframe 7c; P7-6 #150, P7-7 #151). Breaks ("+ Add a break") arrive with P7-18. *@
+@* The create and edit timing dialog (wireframe 7c; P7-6 #150, P7-7 #151, Breaks P7-18 #247). *@
 
 <EditForm EditContext="editContext" OnSubmit="SaveAsync">
     <div class="vlg-field">
@@ -56,21 +56,67 @@
         </div>
     </div>
 
+    <div class="rrt-breaks">
+        <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Breaks · @(model.Breaks.Count == 0 ? "none" : model.Breaks.Count.ToString())</RadzenText>
+        <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">A break replaces the changeover after the session you pick. Everything after it moves later. No Stop changes.</RadzenText>
+        @for (int i = 0; i < model.Breaks.Count; i++)
+        {
+            int index = i;
+            BreakRow row = model.Breaks[index];
+            bool goesWithSession = row.IsSaved && row.AfterSession >= model.SessionCount;
+            <div class="rrt-break" @key="row">
+                <div class="vlg-field">
+                    <label for="Break@(index)After">After</label>
+                    <InputSelect id="@($"Break{index}After")" @bind-Value="row.AfterSession" disabled="@row.IsSaved" class="rz-textbox rz-input-md">
+                        @foreach (int session in AfterOptions(row))
+                        {
+                            <option value="@session">Session @session</option>
+                        }
+                    </InputSelect>
+                    @FieldError(BreakRow.ErrorKey(index, "afterSession"))
+                </div>
+                <div class="vlg-field">
+                    <label for="Break@(index)Minutes">Lasts</label>
+                    <div class="rrt-unit">
+                        <InputNumber id="@($"Break{index}Minutes")" @bind-Value="row.Minutes" disabled="@row.IsSaved" class="rz-textbox rz-input-md" />
+                        <span>min</span>
+                    </div>
+                    @FieldError(BreakRow.ErrorKey(index, "minutes"))
+                </div>
+                <div class="vlg-field">
+                    <label for="Break@(index)Label">Label <span class="rrt-optional">optional</span></label>
+                    <InputText id="@($"Break{index}Label")" @bind-Value="row.Label" disabled="@row.IsSaved" placeholder="@RoundRobinBreakDto.DefaultLabel"
+                               maxlength="@RoundRobinLimits.MaxBreakLabelLength" class="rz-textbox rz-input-md" />
+                    @FieldError(BreakRow.ErrorKey(index, "label"))
+                </div>
+                @if (!row.IsSaved)
+                {
+                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" aria-label="Remove this break" Click="@(() => RemoveBreak(row))" />
+                }
+                @if (goesWithSession)
+                {
+                    <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div" Class="rrt-break-gone">This break goes with the removed session.</RadzenText>
+                }
+            </div>
+        }
+        <RadzenButton Text="+ Add a break" ButtonStyle="ButtonStyle.Light" Click="AddBreak" Disabled="@(!model.CanAddBreak)" />
+    </div>
+
     <div class="rrt-preview" aria-live="polite">
         <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Preview — worked out, not stored</RadzenText>
-        @if (Slots.Count == 0)
+        @if (Timeline.Count == 0)
         {
             <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Pick a start time to see the session times.</RadzenText>
         }
         else
         {
             <ul class="rrt-slots">
-                @foreach (SessionSlot slot in Slots)
+                @foreach (TimelineItem item in Timeline)
                 {
-                    <li>@slot.Number · @SessionSchedule.Range(slot, zone)</li>
+                    <li class="@(item.IsBreak ? "rrt-slot-break" : null)">@item.Label · @SessionSchedule.Range(item.Span, zone)</li>
                 }
             </ul>
-            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">@SessionSchedule.RunsLine(Slots, zone)@(IsEdit ? "" : " Stations and Groups come next.")</RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">@SessionSchedule.RunsLine(Slots, zone, model.EndWithoutBreaks(zone), model.ActiveGaps().Count)@(IsEdit ? "" : " Stations and Groups come next.")</RadzenText>
             @if (IsEdit)
             {
                 <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Changing the start, length or changeover only moves the clock times.</RadzenText>
@@ -89,7 +135,7 @@
     }
 
     <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem" Style="margin-block-start: 1rem;">
-        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" Disabled="@isBusy" />
+        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="Cancel" Disabled="@isBusy" />
         <RadzenButton Text="@(IsEdit ? "Save timing" : "Create Round Robin")" ButtonType="ButtonType.Submit" Disabled="@isBusy" />
     </RadzenStack>
 </EditForm>

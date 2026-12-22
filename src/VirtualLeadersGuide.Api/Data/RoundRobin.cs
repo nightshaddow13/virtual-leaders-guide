@@ -95,8 +95,10 @@ public class RoundRobin : Identifiable<Guid>
     public int SessionCount { get; set; }
 
     /// <summary>When the last Session ends - the instant that must fit inside the Event's dates.</summary>
-    public DateTimeOffset EndsAt =>
-        StartsAt.AddMinutes((SessionCount - 1) * (SessionMinutes + ChangeoverMinutes) + SessionMinutes);
+    /// <param name="breaks">This Round Robin's Breaks, each replacing the changeover at its gap (ADR-0085).</param>
+    /// <returns>The end of the last Session.</returns>
+    public DateTimeOffset EndsAt(IEnumerable<RoundRobinBreak> breaks) =>
+        RoundRobinSchedule.EndsAt(StartsAt, SessionMinutes, ChangeoverMinutes, SessionCount, breaks);
 
     /// <summary>Creates a new <see cref="RoundRobin"/> from already-valid values - used by test seeding.</summary>
     /// <param name="eventId">The Event this Round Robin belongs to.</param>

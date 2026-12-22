@@ -56,6 +56,12 @@ internal static class ApiClientTestFactory
     public static ApiRoundRobinStationClient CreateRoundRobinStationClient(HttpMessageHandler apiHandler) =>
         new(CreateInternalApiClient(apiHandler));
 
+    /// <summary>An <see cref="ApiRoundRobinBreakClient"/> answered by <paramref name="apiHandler"/>.</summary>
+    /// <param name="apiHandler">Stands in for Api.</param>
+    /// <returns>The client under test.</returns>
+    public static ApiRoundRobinBreakClient CreateRoundRobinBreakClient(HttpMessageHandler apiHandler) =>
+        new(CreateInternalApiClient(apiHandler));
+
     public static ApiFacilityClient CreateFacilityClient(HttpMessageHandler apiHandler) =>
         new(CreateInternalApiClient(apiHandler));
 

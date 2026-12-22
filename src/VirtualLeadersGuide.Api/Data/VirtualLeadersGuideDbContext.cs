@@ -93,6 +93,9 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     /// <summary>The Sections taking part in a Round Robin as Stations (P7-9, #153).</summary>
     public DbSet<RoundRobinStation> RoundRobinStations => Set<RoundRobinStation>();
 
+    /// <summary>The Breaks between a Round Robin's Sessions (P7-18, #247).</summary>
+    public DbSet<RoundRobinBreak> RoundRobinBreaks => Set<RoundRobinBreak>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -115,6 +118,7 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         builder.Entity<InfoPagePlacement>(ConfigureInfoPagePlacements);
         builder.Entity<RoundRobin>(ConfigureRoundRobins);
         builder.Entity<RoundRobinStation>(ConfigureRoundRobinStations);
+        builder.Entity<RoundRobinBreak>(ConfigureRoundRobinBreaks);
     }
 
     private static void ConfigureRoles(EntityTypeBuilder<Role> entity)
@@ -710,7 +714,6 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
     {
         entity.ToTable("RoundRobins", ConfigureRoundRobinCheckConstraints);
 
-        entity.Ignore(r => r.EndsAt);
         entity.Property(r => r.TabId).IsRequired();
         entity.Property(r => r.Name).HasMaxLength(RoundRobin.MaxNameLength);
 
@@ -773,6 +776,35 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         entity.HasIndex(s => s.SectionId);
         entity.HasIndex(s => new { s.RoundRobinId, s.SectionId }).IsUnique();
         entity.HasIndex(s => new { s.RoundRobinId, s.SortOrder }).IsUnique();
+    }
+
+    /// <remarks>
+    /// No foreign key to <see cref="Event"/>, for the same reasons as <see cref="ConfigureRoundRobins"/>. The Round
+    /// Robin foreign key <c>Cascade</c>s, so deleting a Round Robin (or an Event, whose Round Robins are bulk-deleted)
+    /// takes its Breaks with it. The unique index backstops <see cref="RoundRobinBreakResourceDefinition"/>'s
+    /// duplicate-gap pre-check (ADR-0014). The checks mirror <see cref="RoundRobinBreak"/>'s constants; the upper
+    /// bound on <c>AfterSession</c> depends on the Round Robin's <c>SessionCount</c> and is enforced by the resource
+    /// definition, as is its prune when the count is lowered.
+    /// </remarks>
+    private static void ConfigureRoundRobinBreaks(EntityTypeBuilder<RoundRobinBreak> entity)
+    {
+        entity.ToTable("RoundRobinBreaks", table =>
+        {
+            table.HasCheckConstraint("CK_RoundRobinBreaks_AfterSession_Min", "[AfterSession] >= 1");
+            table.HasCheckConstraint("CK_RoundRobinBreaks_Minutes_Range",
+                $"[Minutes] BETWEEN {RoundRobinBreak.MinMinutes} AND {RoundRobinBreak.MaxMinutes}");
+            table.HasCheckConstraint("CK_RoundRobinBreaks_Label_NotEmpty", "[Label] IS NULL OR TRIM([Label]) <> ''");
+        });
+
+        entity.Property(b => b.Label).HasMaxLength(RoundRobinBreak.MaxLabelLength);
+
+        entity.HasOne(b => b.RoundRobin)
+            .WithMany()
+            .HasForeignKey(b => b.RoundRobinId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        entity.HasIndex(b => b.EventId);
+        entity.HasIndex(b => new { b.RoundRobinId, b.AfterSession }).IsUnique();
     }
 
     /// <remarks>

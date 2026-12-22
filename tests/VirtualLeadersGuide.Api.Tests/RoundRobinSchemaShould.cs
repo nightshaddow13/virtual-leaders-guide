@@ -105,6 +105,6 @@ public class RoundRobinSchemaShould : IAsyncLifetime
             Guid.NewGuid(), Guid.NewGuid(), null, new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero),
             sessionMinutes: 40, changeoverMinutes: 5, sessionCount: 4);
 
-        Assert.Equal(new DateTimeOffset(2026, 6, 13, 11, 55, 0, TimeSpan.Zero), roundRobin.EndsAt);
+        Assert.Equal(new DateTimeOffset(2026, 6, 13, 11, 55, 0, TimeSpan.Zero), roundRobin.EndsAt([]));
     }
 }

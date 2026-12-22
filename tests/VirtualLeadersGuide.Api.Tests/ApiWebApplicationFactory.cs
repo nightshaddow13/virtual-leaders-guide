@@ -500,6 +500,28 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// Creates and persists a new <see cref="RoundRobinBreak"/> (P7-18, #247), bypassing
+    /// <see cref="RoundRobinBreakResourceDefinition"/> entirely - so it can be seeded with values the resource would refuse.
+    /// </summary>
+    /// <param name="eventId">The Event to scope the Break to.</param>
+    /// <param name="roundRobinId">The Round Robin it belongs to - see <see cref="CreateRoundRobinAsync"/>.</param>
+    /// <param name="afterSession">The Session it follows.</param>
+    /// <param name="minutes">How long it lasts.</param>
+    /// <param name="label">Its name, or <see langword="null"/>.</param>
+    /// <returns>The newly persisted Break.</returns>
+    public async Task<RoundRobinBreak> CreateRoundRobinBreakAsync(
+        Guid eventId, Guid roundRobinId, int afterSession, int minutes = 30, string? label = null)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        RoundRobinBreak roundRobinBreak = RoundRobinBreak.Create(eventId, roundRobinId, afterSession, minutes, label);
+
+        dbContext.RoundRobinBreaks.Add(roundRobinBreak);
+        await dbContext.SaveChangesAsync();
+        return roundRobinBreak;
+    }
+
+    /// <summary>
     /// A pre-formatted platform-wide <c>Admin</c> role claim (see <see cref="RoleClaimValue.Format"/>), ready
     /// to pass to <see cref="CreateUserClient"/> - for tests (P2-7, #16) exercising Admin-only access to
     /// <c>/api/events</c> without hand-building a <see cref="RoleGrantDto"/>.

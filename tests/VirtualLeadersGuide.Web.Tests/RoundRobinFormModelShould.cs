@@ -144,4 +144,144 @@ public class RoundRobinFormModelShould
 
         Assert.Equal(("Saturday", Nine, 3, 30, 10), (model.Name, model.StartsAtLocal, model.SessionCount, model.SessionMinutes, model.ChangeoverMinutes));
     }
+
+    // --- Breaks (P7-18, #247; ADR-0085) ---
+
+    [Fact]
+    public void PutANewBreakInTheFirstFreeGap_ForAddBreak()
+    {
+        RoundRobinFormModel model = Valid();
+
+        BreakRow? first = model.AddBreak();
+        BreakRow? second = model.AddBreak();
+
+        Assert.Equal((1, 2), (first!.AfterSession, second!.AfterSession));
+        Assert.Equal(RoundRobinLimits.DefaultBreakMinutes, first.Minutes);
+    }
+
+    [Fact]
+    public void RefuseABreak_WhenThereIsOnlyOneSession_ForAddBreak()
+    {
+        var model = new RoundRobinFormModel { StartsAtLocal = Nine, SessionCount = 1 };
+
+        Assert.False(model.CanAddBreak);
+        Assert.Null(model.AddBreak());
+    }
+
+    [Fact]
+    public void RefuseABreak_WhenEveryGapHasOne_ForAddBreak()
+    {
+        var model = new RoundRobinFormModel { StartsAtLocal = Nine, SessionCount = 3 };
+        model.AddBreak();
+        model.AddBreak();
+
+        Assert.False(model.CanAddBreak);
+    }
+
+    [Fact]
+    public void ListSavedBreaksFirstInSessionOrder_ForFrom()
+    {
+        var roundRobin = new RoundRobinDto
+        {
+            Id = Guid.NewGuid(), TabId = Guid.NewGuid(), StartsAt = new DateTimeOffset(Nine, TimeSpan.Zero), SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
+        };
+        RoundRobinBreakDto Break(int after) => new() { Id = Guid.NewGuid(), RoundRobinId = roundRobin.Id, AfterSession = after, Minutes = 20 };
+
+        RoundRobinFormModel model = RoundRobinFormModel.From(roundRobin, Utc, [Break(3), Break(1)]);
+
+        Assert.Equal([1, 3], model.Breaks.Select(b => b.AfterSession));
+        Assert.All(model.Breaks, b => Assert.True(b.IsSaved));
+    }
+
+    [Fact]
+    public void ShiftTheSessionsAndAddATimelineLine_WhenABreakIsAdded_ForSlots()
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak()!.AfterSession = 2;
+
+        Assert.Equal(new DateTimeOffset(Nine, TimeSpan.Zero).AddMinutes(85 + 30), model.Slots(Utc)[2].Start);
+        Assert.Equal(5, model.Timeline(Utc).Count);
+        Assert.Equal(new DateTimeOffset(Nine, TimeSpan.Zero).AddMinutes(175), model.EndWithoutBreaks(Utc));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void FlagASessionWithNoNextOne_ForValidate(int afterSession)
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak()!.AfterSession = afterSession;
+
+        Assert.Contains(model.Validate(null, null, Utc), e => e.Field == BreakRow.ErrorKey(0, "afterSession"));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(121)]
+    public void FlagALengthOutOfRange_ForValidate(int minutes)
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak()!.Minutes = minutes;
+
+        Assert.Contains(model.Validate(null, null, Utc), e => e.Field == BreakRow.ErrorKey(0, "minutes"));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(120)]
+    public void AcceptABreakLengthAtTheLimits_ForValidate(int minutes)
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak()!.Minutes = minutes;
+
+        Assert.Empty(model.Validate(null, null, Utc));
+    }
+
+    [Fact]
+    public void FlagALabelOverTheLimit_ForValidate()
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak()!.Label = new string('x', RoundRobinLimits.MaxBreakLabelLength + 1);
+
+        Assert.Contains(model.Validate(null, null, Utc), e => e.Field == BreakRow.ErrorKey(0, "label"));
+    }
+
+    [Fact]
+    public void FlagTheSecondRowForTheSameGap_ForValidate()
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak();
+        model.AddBreak()!.AfterSession = 1;
+
+        FormError error = Assert.Single(model.Validate(null, null, Utc), e => e.Field == BreakRow.ErrorKey(1, "afterSession"));
+        Assert.Equal("There's already a break after Session 1. Pick another session or lengthen that one.", error.Message);
+    }
+
+    [Fact]
+    public void CountTheBreaksWhenCheckingTheFit_ForValidate()
+    {
+        RoundRobinFormModel model = Valid();
+        model.AddBreak();
+        DateTimeOffset eventEnd = new DateTimeOffset(Nine, TimeSpan.Zero).AddMinutes(175 + 24);
+
+        FormError error = Assert.Single(model.Validate(null, eventEnd, Utc), e => e.Field == "startsAt");
+        Assert.Contains("4 sessions and 1 break would end at", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NeverRecheckASavedRow_ForValidate()
+    {
+        var roundRobin = new RoundRobinDto
+        {
+            Id = Guid.NewGuid(), TabId = Guid.NewGuid(), StartsAt = new DateTimeOffset(Nine, TimeSpan.Zero), SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
+        };
+        RoundRobinFormModel model = RoundRobinFormModel.From(
+            roundRobin, Utc, [new RoundRobinBreakDto { Id = Guid.NewGuid(), RoundRobinId = roundRobin.Id, AfterSession = 3, Minutes = 30 }]);
+        model.SessionCount = 2;
+
+        Assert.Empty(model.Validate(null, null, Utc));
+        Assert.Empty(model.ActiveGaps());
+        Assert.Empty(model.UnsavedBreaks());
+    }
 }

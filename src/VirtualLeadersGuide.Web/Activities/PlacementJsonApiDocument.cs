@@ -112,3 +112,15 @@ internal sealed class InfoPagePlacementAttributesDto
     /// <summary>The Sub Tab's name, as sent on create or move.</summary>
     public string? SubTabName { get; init; }
 }
+
+/// <summary>A Break's attributes, as read back and as sent on create (P7-18, #247). <c>eventId</c> is never sent - Api derives it from the Round Robin.</summary>
+internal sealed class RoundRobinBreakAttributesDto
+{
+    public Guid? RoundRobinId { get; init; }
+
+    public int? AfterSession { get; init; }
+
+    public int? Minutes { get; init; }
+
+    public string? Label { get; init; }
+}

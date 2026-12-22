@@ -122,4 +122,107 @@ public class SessionScheduleShould
             "Going from 4 sessions to 3 removes Session 4 (6:15) from the rotation.",
             SessionSchedule.ReductionWarning(Saved(), 3, chicago));
     }
+
+    // --- Breaks (P7-18, #247; ADR-0085) ---
+
+    private static BreakGap Snack(int after = 2, int minutes = 30) => new(after, minutes, "Snack break");
+
+    [Fact]
+    public void ReplaceTheChangeoverWithTheBreak_ForSlots()
+    {
+        IReadOnlyList<SessionSlot> slots = SessionSchedule.Slots(Nine, 40, 5, 4, [Snack()]);
+
+        Assert.Equal(
+            [Nine, Nine.AddMinutes(45), Nine.AddMinutes(115), Nine.AddMinutes(160)],
+            slots.Select(s => s.Start));
+    }
+
+    [Fact]
+    public void IgnoreABreakAtOrPastTheLastSession_ForSlots()
+    {
+        Assert.Equal(
+            SessionSchedule.Slots(Nine, 40, 5, 4),
+            SessionSchedule.Slots(Nine, 40, 5, 4, [new BreakGap(4, 60, null), new BreakGap(9, 60, null)]));
+    }
+
+    [Fact]
+    public void EndWhenTheLastSessionDoes_WithBreaksCounted_ForEndsAt()
+    {
+        Assert.Equal(Nine.AddMinutes(175 + 25), SessionSchedule.EndsAt(Nine, 40, 5, 4, [Snack()]));
+        Assert.Equal(Nine.AddMinutes(175 - 5 + 5), SessionSchedule.EndsAt(Nine, 40, 5, 4, [new BreakGap(1, 5, null)]));
+    }
+
+    [Fact]
+    public void ShortenTheDay_WhenABreakIsShorterThanTheChangeover_ForEndsAt() =>
+        Assert.Equal(Nine.AddMinutes(160 + 30 - 5), SessionSchedule.EndsAt(Nine, 40, 10, 4, [new BreakGap(1, 5, null)]));
+
+    [Fact]
+    public void PutEachBreakBetweenItsSessions_ForTimeline()
+    {
+        IReadOnlyList<SessionSlot> slots = SessionSchedule.Slots(Nine, 40, 5, 4, [Snack()]);
+
+        IReadOnlyList<TimelineItem> items = SessionSchedule.Timeline(slots, [Snack()]);
+
+        Assert.Equal(
+            ["1", "2", "Snack break", "3", "4"],
+            items.Select(i => i.Label));
+        Assert.Equal([false, false, true, false, false], items.Select(i => i.IsBreak));
+        Assert.Equal("10:25–10:55", SessionSchedule.Range(items[2].Span, TimeZoneInfo.Utc));
+    }
+
+    [Fact]
+    public void CallABlankLabelBreak_ForTimeline() =>
+        Assert.Equal(
+            "Break",
+            SessionSchedule.Timeline(SessionSchedule.Slots(Nine, 40, 5, 2, [new BreakGap(1, 15, "  ")]), [new BreakGap(1, 15, "  ")])[1].Label);
+
+    [Fact]
+    public void LeaveOutABreakAfterTheLastSession_ForTimeline() =>
+        Assert.DoesNotContain(
+            SessionSchedule.Timeline(SessionSchedule.Slots(Nine, 40, 5, 2), [new BreakGap(2, 15, null)]),
+            item => item.IsBreak);
+
+    [Fact]
+    public void SayHowMuchLaterItRuns_WhenBreaksAddTime_ForRunsLine()
+    {
+        IReadOnlyList<SessionSlot> slots = SessionSchedule.Slots(Nine, 40, 5, 4, [Snack()]);
+
+        Assert.Equal(
+            "Runs 9:00 AM – 12:20 PM (was 11:55 AM without the break).",
+            SessionSchedule.RunsLine(slots, TimeZoneInfo.Utc, Nine.AddMinutes(175), 1));
+        Assert.Equal(
+            "Runs 9:00 AM – 12:20 PM (was 11:55 AM without the breaks).",
+            SessionSchedule.RunsLine(slots, TimeZoneInfo.Utc, Nine.AddMinutes(175), 2));
+    }
+
+    [Fact]
+    public void SayNothingMore_WhenTheEndIsUnchanged_ForRunsLine() =>
+        Assert.Equal(
+            "Runs 9:00 – 11:55 AM.",
+            SessionSchedule.RunsLine(SessionSchedule.Slots(Nine, 40, 5, 4, [new BreakGap(1, 5, null)]), TimeZoneInfo.Utc, Nine.AddMinutes(175), 1));
+
+    [Fact]
+    public void NameEachBreakAfterTheSpan_ForTimingLine()
+    {
+        var roundRobin = new RoundRobinDto
+        {
+            Id = Guid.NewGuid(), TabId = Guid.NewGuid(), StartsAt = Nine, SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
+        };
+
+        Assert.Equal(
+            "4 SESSIONS · 40 MIN + 5 MIN CHANGEOVER · 9:00 AM – 12:20 PM · SNACK BREAK 10:25–10:55",
+            SessionSchedule.TimingLine(roundRobin, TimeZoneInfo.Utc, [Snack()]));
+    }
+
+    [Fact]
+    public void SayWhichBreakGoesToo_ForReductionWarning() =>
+        Assert.Equal(
+            "Going from 4 sessions to 2 removes Sessions 3–4 (from 10:55) from the rotation. The snack break after Session 2 goes with it.",
+            SessionSchedule.ReductionWarning(Saved(), 2, TimeZoneInfo.Utc, [Snack()]));
+
+    [Fact]
+    public void SayNothingAboutABreakThatStays_ForReductionWarning() =>
+        Assert.Equal(
+            "Going from 4 sessions to 3 removes Session 4 (11:40) from the rotation.",
+            SessionSchedule.ReductionWarning(Saved(), 3, TimeZoneInfo.Utc, [Snack(1, 30)]));
 }
