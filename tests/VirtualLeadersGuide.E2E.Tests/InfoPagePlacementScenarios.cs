@@ -140,9 +140,11 @@ public class InfoPagePlacementScenarios : E2ETestBase
             string tab = Unique("Temporary");
             await PlaceInfoPageAsync(eventId, infoPageId, tab);
 
+            await UseWideViewportAsync();
             await OpenEditorAsync(eventId, infoPageId);
             await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Remove", Exact = true }).ClickAsync();
             await Expect(Page.GetByText("the tab disappears from the guide too")).ToBeVisibleAsync(InteractiveVisible());
+            await ExpectDialogCentredAsync();
             await Page.Locator(".rz-dialog")
                 .GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Remove", Exact = true }).ClickAsync();
 

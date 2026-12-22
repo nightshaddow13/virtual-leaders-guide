@@ -16,7 +16,7 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221023216_AddRoundRobinGroupSchema";
+    public override string LastMigrationId => "20261221023400_AddRoundRobinBreaks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -649,6 +649,45 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinBreak", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("AfterSession")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Label")
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<int>("Minutes")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("RoundRobinId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId");
+
+                b.HasIndex("RoundRobinId", "AfterSession")
+                    .IsUnique();
+
+                b.ToTable("RoundRobinBreaks", t =>
+                    {
+                        t.HasCheckConstraint("CK_RoundRobinBreaks_AfterSession_Min", "[AfterSession] >= 1");
+
+                        t.HasCheckConstraint("CK_RoundRobinBreaks_Label_NotEmpty", "[Label] IS NULL OR TRIM([Label]) <> ''");
+
+                        t.HasCheckConstraint("CK_RoundRobinBreaks_Minutes_Range", "[Minutes] BETWEEN 5 AND 120");
+                    });
+            });
+
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinGroup", b =>
             {
                 b.Property<Guid>("Id")
@@ -1096,6 +1135,17 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("SubTab");
 
                 b.Navigation("Tab");
+            });
+
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinBreak", b =>
+            {
+                b.HasOne("VirtualLeadersGuide.Api.Data.RoundRobin", "RoundRobin")
+                    .WithMany()
+                    .HasForeignKey("RoundRobinId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("RoundRobin");
             });
 
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinGroup", b =>

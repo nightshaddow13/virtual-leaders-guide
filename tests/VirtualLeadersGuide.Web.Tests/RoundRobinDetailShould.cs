@@ -98,7 +98,8 @@ public class RoundRobinDetailShould : BunitContext
 
     private IRenderedComponent<RoundRobinDetail> RenderPage(
         string role, HttpMessageHandler eventHandler, HttpMessageHandler roundRobinHandler, HttpMessageHandler treeHandler,
-        HttpMessageHandler? groupsHandler = null, HttpMessageHandler? gridHandler = null)
+        HttpMessageHandler? groupsHandler = null, HttpMessageHandler? breaksHandler = null, int? breaksNotSaved = null,
+        HttpMessageHandler? gridHandler = null)
     {
         groupsHandler ??= StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = Array.Empty<object>() });
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinGridClient(gridHandler ?? GridHandler()));
@@ -108,10 +109,17 @@ public class RoundRobinDetailShould : BunitContext
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinClient(roundRobinHandler));
         Services.AddSingleton(ApiClientTestFactory.CreatePlacementClient(treeHandler));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinStationClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NoContent)));
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinBreakClient(breaksHandler ?? StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = Array.Empty<object>() })));
         RadzenTestServices.RegisterRadzenComponentsHost(Services);
         Bunit.TestDoubles.BunitAuthorizationContext auth = this.AddAuthorization();
         auth.SetAuthorized("user-1");
         auth.SetRoles(role);
+
+        if (breaksNotSaved is not null)
+        {
+            var navigation = Services.GetRequiredService<NavigationManager>();
+            navigation.NavigateTo(navigation.GetUriWithQueryParameter("breaksNotSaved", breaksNotSaved.Value));
+        }
 
         return Render<RoundRobinDetail>(parameters => parameters
             .Add(c => c.EventId, Guid.NewGuid())
@@ -136,6 +144,7 @@ public class RoundRobinDetailShould : BunitContext
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinGroupClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinGridClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
         Services.AddSingleton(ApiClientTestFactory.CreatePlacementClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinBreakClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
         RadzenTestServices.RegisterRadzenComponentsHost(Services);
         this.AddAuthorization().SetAuthorized("user-1");
 
@@ -187,7 +196,7 @@ public class RoundRobinDetailShould : BunitContext
         IRenderedComponent<RoundRobinDetail> cut = RenderPage(
             "Director", StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = EventResource(eventId) }),
             StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = RoundRobinResource(null, SubTabId) }),
-            TreeHandler(eventId), GroupsHandler(eventId), GridHandler(status));
+            TreeHandler(eventId), GroupsHandler(eventId), gridHandler: GridHandler(status));
 
         Assert.Contains(expected, cut.Markup, StringComparison.Ordinal);
     }
@@ -199,7 +208,7 @@ public class RoundRobinDetailShould : BunitContext
         IRenderedComponent<RoundRobinDetail> cut = RenderPage(
             "Director", StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = EventResource(eventId) }),
             StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = RoundRobinResource(null, SubTabId) }),
-            TreeHandler(eventId), GroupsHandler(eventId), StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError));
+            TreeHandler(eventId), GroupsHandler(eventId), gridHandler: StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError));
 
         Assert.Contains("Something went wrong loading this Round Robin", cut.Markup, StringComparison.Ordinal);
     }
@@ -295,5 +304,62 @@ public class RoundRobinDetailShould : BunitContext
             StubHttpMessageHandler.ThrowingOn(() => new HttpRequestException("down")), TreeHandler(eventId));
 
         Assert.Contains("Something went wrong loading this Round Robin", cut.Markup, StringComparison.Ordinal);
+    }
+
+    // --- Breaks (P7-18, #247; wireframe 7d) ---
+
+    private static HttpMessageHandler SnackBreak() => StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new
+    {
+        data = new[]
+        {
+            new
+            {
+                type = "roundRobinBreaks", id = Guid.NewGuid().ToString(),
+                attributes = new { eventId = Guid.NewGuid(), roundRobinId = RoundRobinId, afterSession = 2, minutes = 30, label = "Snack break" }
+            }
+        }
+    });
+
+    private IRenderedComponent<RoundRobinDetail> RenderWithBreak(int? breaksNotSaved = null)
+    {
+        Guid eventId = Guid.NewGuid();
+        return RenderPage("Director",
+            StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = EventResource(eventId) }),
+            StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = RoundRobinResource(null, SubTabId) }),
+            TreeHandler(eventId), breaksHandler: SnackBreak(), breaksNotSaved: breaksNotSaved);
+    }
+
+    [Fact]
+    public void NameEachBreakInTheCaptionAndMoveTheEnd_ForReady()
+    {
+        IRenderedComponent<RoundRobinDetail> cut = RenderWithBreak();
+
+        Assert.Contains(
+            "4 SESSIONS · 40 MIN + 5 MIN CHANGEOVER · 9:00 AM – 12:20 PM · SNACK BREAK 10:25–10:55",
+            cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WarnHowManyBreaksWereNotSaved_WhenTheQueryCarriesACount()
+    {
+        IRenderedComponent<RoundRobinDetail> cut = RenderWithBreak(2);
+
+        Assert.Contains(
+            "The Round Robin was created, but 2 breaks weren't saved. Add them from Edit name & timing.",
+            cut.Find(".rz-alert").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SaySingularWhenOneBreakWasNotSaved()
+    {
+        IRenderedComponent<RoundRobinDetail> cut = RenderWithBreak(1);
+
+        Assert.Contains("1 break wasn't saved. Add it from Edit name & timing.", cut.Find(".rz-alert").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShowNoBreakWarning_WhenTheQueryHasNoCount()
+    {
+        Assert.DoesNotContain("weren't saved", RenderWithBreak().Markup, StringComparison.Ordinal);
     }
 }

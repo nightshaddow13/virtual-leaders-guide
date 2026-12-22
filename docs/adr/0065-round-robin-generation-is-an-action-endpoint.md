@@ -1,5 +1,5 @@
 ---
-status: superseded by ADR-0085 (VLG1-7-11, #155)
+status: superseded by ADR-0086 (VLG1-7-11, #155)
 ---
 
 # Rotation generation is a server-side action endpoint, not a JSON:API write

@@ -8,7 +8,7 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 /// top with their clock times, and each Group's Station in each cell.
 /// </summary>
 /// <remarks>
-/// Draws what it is given and loads nothing: <see cref="RoundRobinDetail"/> reads Api's computed grid (ADR-0085) and
+/// Draws what it is given and loads nothing: <see cref="RoundRobinDetail"/> reads Api's computed grid (ADR-0086) and
 /// hands it over again after every change that could alter it. Read-only; Generate and swapping arrive with later stories.
 /// </remarks>
 public partial class RoundRobinGrid

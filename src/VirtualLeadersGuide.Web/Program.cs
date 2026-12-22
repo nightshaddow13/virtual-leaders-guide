@@ -77,6 +77,7 @@ builder.Services.AddScoped<ApiPlacementClient>();
 builder.Services.AddScoped<ApiInfoPagePlacementClient>();
 builder.Services.AddScoped<ApiRoundRobinClient>();
 builder.Services.AddScoped<ApiRoundRobinStationClient>();
+builder.Services.AddScoped<ApiRoundRobinBreakClient>();
 builder.Services.AddScoped<ApiRoundRobinGroupClient>();
 builder.Services.AddScoped<ApiRoundRobinGridClient>();
 builder.Services.AddScoped<ApiFacilityClient>();

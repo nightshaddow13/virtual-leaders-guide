@@ -57,7 +57,7 @@ are still P7-17's (#161). The Stop table doesn't exist yet.
 
 ## Amendment (VLG1-7-11, #155)
 
-The Stop half (a Stop that named the Section becomes Free Time) is moot: ADR-0085 computes the rotation instead of
+The Stop half (a Stop that named the Section becomes Free Time) is moot: ADR-0086 computes the rotation instead of
 storing Stops. Reaping a Section deletes its Station rows (above), and the computed grid follows on its next read,
 with that Section's cells replaced by whatever the rotation now gives. P7-17 (#161) keeps only the confirm-dialog
 line.

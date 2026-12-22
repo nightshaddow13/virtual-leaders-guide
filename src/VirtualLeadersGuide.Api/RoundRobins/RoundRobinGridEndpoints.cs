@@ -6,7 +6,7 @@ using VirtualLeadersGuide.Identity.Contracts;
 namespace VirtualLeadersGuide.Api.RoundRobins;
 
 /// <summary>
-/// <c>GET /api/roundRobinGrids/{roundRobinId}</c> - a Round Robin's computed rotation (VLG1-7-11, #155; ADR-0085).
+/// <c>GET /api/roundRobinGrids/{roundRobinId}</c> - a Round Robin's computed rotation (VLG1-7-11, #155; ADR-0086).
 /// </summary>
 /// <remarks>
 /// Plain JSON, not JSON:API: nothing here is a stored resource. Lives under <c>/api</c> beside the resources, on the
@@ -59,11 +59,15 @@ public static class RoundRobinGridEndpoints
             .Select(g => new { g.GroupId, g.Group!.Name })
             .ToListAsync(cancellationToken);
 
+        List<RoundRobinBreak> breaks = await db.RoundRobinBreaks.AsNoTracking()
+            .Where(b => b.RoundRobinId == roundRobinId && b.AfterSession < roundRobin.SessionCount)
+            .ToListAsync(cancellationToken);
+
         IReadOnlyList<IReadOnlyList<Guid?>> cells = Rotation.Compute(
             [.. stations.Select(s => s.SectionId)], groups.Count, roundRobin.SessionCount);
 
         return Results.Ok(new RoundRobinGridResponse(
-            Rotation.Sessions(roundRobin.StartsAt, roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount),
+            Rotation.Sessions(roundRobin.StartsAt, roundRobin.SessionMinutes, roundRobin.ChangeoverMinutes, roundRobin.SessionCount, breaks),
             stations,
             [.. groups.Select((g, index) => new GridRow(g.GroupId, g.Name, cells[index]))]));
     }

@@ -11,9 +11,11 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 /// #150) and "Edit name &amp; timing" from the Round Robin page's header (P7-7, #151).
 /// </summary>
 /// <remarks>
-/// Create mode (no <see cref="Existing"/>) closes with the new Round Robin's id (<see cref="Guid"/>); edit mode closes
-/// with the saved <see cref="RoundRobinDto"/>. Both close with <see langword="null"/> on Cancel, so the caller can
-/// tell a save from a dismissal. The preview is recomputed from
+/// Create mode (no <see cref="Existing"/>) closes with a <see cref="RoundRobinCreated"/>; edit mode closes with the
+/// saved <see cref="RoundRobinDto"/>. Both close with <see langword="null"/> on Cancel - except an edit that saved the
+/// timing and then had a Break refused, which closes with the saved Round Robin so the page reloads - so the caller
+/// can tell a save from a dismissal. Breaks (P7-18, #247) are separate rows in Api, so they are sent one at a time
+/// after the Round Robin itself: the timing is already saved by the time a Break can be refused, and the dialog says so. The preview is recomputed from
 /// <see cref="RoundRobinFormModel"/> on every render - nothing about it is stored (ADR-0062). Checks run here as
 /// well as in Api so a Director sees a problem as they type; Api's 422 is still the authority, and its pointers
 /// are mapped back onto the same fields.
@@ -27,6 +29,9 @@ public partial class RoundRobinTimingDialog
     private ApiRoundRobinClient RoundRobinClient { get; set; } = default!;
 
     [Inject]
+    private ApiRoundRobinBreakClient BreakClient { get; set; } = default!;
+
+    [Inject]
     private BrowserTimeZoneAccessor TimeZoneAccessor { get; set; } = default!;
 
     /// <summary>The screen the Round Robin will belong to - required to create, ignored when <see cref="Existing"/> is set.</summary>
@@ -36,6 +41,10 @@ public partial class RoundRobinTimingDialog
     /// <summary>The Round Robin being edited as stored, or <see langword="null"/> to create a new one.</summary>
     [Parameter]
     public RoundRobinDto? Existing { get; set; }
+
+    /// <summary>The Round Robin's saved Breaks, shown as read-only rows. Editing and removing them is P7-19 (#248).</summary>
+    [Parameter]
+    public IReadOnlyList<RoundRobinBreakDto> ExistingBreaks { get; set; } = [];
 
     /// <summary>The Event's start, or <see langword="null"/> - the first session may not begin before it.</summary>
     [Parameter]
@@ -51,6 +60,7 @@ public partial class RoundRobinTimingDialog
     private string? alertMessage;
     private bool isBusy;
     private int countInputKey;
+    private RoundRobinDto? savedWhileOpen;
     private EditContext editContext = default!;
 
     /// <remarks>
@@ -74,20 +84,44 @@ public partial class RoundRobinTimingDialog
             return;
         }
 
-        RoundRobinFormModel stored = RoundRobinFormModel.From(Existing, zone);
+        RoundRobinFormModel stored = RoundRobinFormModel.From(Existing, zone, ExistingBreaks);
         model.Name = stored.Name;
         model.StartsAtLocal = stored.StartsAtLocal;
         model.SessionCount = stored.SessionCount;
         model.SessionMinutes = stored.SessionMinutes;
         model.ChangeoverMinutes = stored.ChangeoverMinutes;
+        model.Breaks.AddRange(stored.Breaks);
     }
 
     private bool IsEdit => Existing is not null;
 
     /// <remarks>Worked out from the <em>saved</em> timing, so it holds still while the Director edits the numbers.</remarks>
-    private string? ReductionWarning => Existing is null ? null : SessionSchedule.ReductionWarning(Existing, model.SessionCount, zone);
+    private string? ReductionWarning => Existing is null
+        ? null
+        : SessionSchedule.ReductionWarning(Existing, model.SessionCount, zone, model.Breaks.Where(row => row.IsSaved).Select(row => row.ToGap()));
 
     private IReadOnlyList<SessionSlot> Slots => model.Slots(zone);
+
+    private IReadOnlyList<TimelineItem> Timeline => model.Timeline(zone);
+
+    /// <remarks>The gaps a Break can follow. A saved row the lowered count has left behind keeps its own, so its select still reads true.</remarks>
+    private IEnumerable<int> AfterOptions(BreakRow row) =>
+        Enumerable.Range(1, Math.Max(model.SessionCount - 1, 0)).Union(row.IsSaved ? [row.AfterSession] : []);
+
+    private void AddBreak()
+    {
+        model.AddBreak();
+        ClearErrors();
+    }
+
+    private void RemoveBreak(BreakRow row)
+    {
+        model.Breaks.Remove(row);
+        ClearErrors();
+    }
+
+    /// <remarks>Closes with the saved Round Robin when this dialog already saved the timing, so the page behind it reloads.</remarks>
+    private void Cancel() => DialogService.Close(savedWhileOpen);
 
     private RenderFragment FieldError(string field) => builder =>
     {
@@ -155,7 +189,7 @@ public partial class RoundRobinTimingDialog
             switch (outcome)
             {
                 case RoundRobinWriteOutcome.Success:
-                    DialogService.Close(IsEdit ? saved! : saved!.Id);
+                    await SaveBreaksAndCloseAsync(saved!);
                     return;
                 case RoundRobinWriteOutcome.Invalid:
                     errors = apiErrors;
@@ -187,5 +221,89 @@ public partial class RoundRobinTimingDialog
         {
             isBusy = false;
         }
+    }
+
+    /// <remarks>
+    /// A saved Break the lowered count left without a Session after it was deleted by Api with the save, so its row goes
+    /// too. The Breaks are sent in Session order; one that fails stays in the list with its message and doesn't stop the
+    /// rest, so the Director sees every problem at once. In create mode the Round Robin exists whatever happens, so the
+    /// dialog closes with a count of the Breaks that didn't make it, and the page says so.
+    /// </remarks>
+    private async Task SaveBreaksAndCloseAsync(RoundRobinDto saved)
+    {
+        savedWhileOpen = saved;
+        model.Breaks.RemoveAll(row => row.IsSaved && row.AfterSession >= saved.SessionCount);
+
+        BreakSendResult sent = await SendBreaksAsync(saved);
+
+        int notSaved = model.Breaks.Count(row => !row.IsSaved && row.AfterSession < saved.SessionCount);
+        if (notSaved == 0 && sent.Failures.Count == 0 && !sent.Forbidden && !sent.Unavailable)
+        {
+            DialogService.Close(IsEdit ? saved : new RoundRobinCreated(saved.Id, 0));
+            return;
+        }
+
+        if (!IsEdit)
+        {
+            DialogService.Close(new RoundRobinCreated(saved.Id, notSaved));
+            return;
+        }
+
+        Existing = saved;
+        errors = sent.Failures;
+        alertMessage = sent.Forbidden
+            ? "The timing was saved, but you don't have permission to add breaks to this Round Robin."
+            : sent.Unavailable
+                ? "The timing was saved, but something went wrong saving a break. Try again."
+                : "The timing was saved, but a break was refused. Fix it below and save again, or cancel to keep what is saved.";
+    }
+
+    /// <summary>What sending the unsaved Breaks left behind.</summary>
+    /// <param name="Failures">The per-field messages for Breaks Api refused, keyed to their rows.</param>
+    /// <param name="Forbidden">Whether Api refused the caller on any Break.</param>
+    /// <param name="Unavailable">Whether Api couldn't be reached for any Break.</param>
+    private readonly record struct BreakSendResult(List<FormError> Failures, bool Forbidden, bool Unavailable);
+
+    /// <remarks>Sends each unsaved Break in Session order, marking the ones that saved and collecting what the rest were refused for.</remarks>
+    private async Task<BreakSendResult> SendBreaksAsync(RoundRobinDto saved)
+    {
+        var failures = new List<FormError>();
+        bool forbidden = false;
+        bool unavailable = false;
+        foreach (BreakRow row in model.UnsavedBreaks())
+        {
+            int index = model.Breaks.IndexOf(row);
+            try
+            {
+                (RoundRobinBreakWriteOutcome outcome, RoundRobinBreakDto? added, IReadOnlyList<FormError> breakErrors) =
+                    await BreakClient.AddAsync(saved.Id, row.AfterSession, row.Minutes, row.Label, CancellationToken.None);
+
+                switch (outcome)
+                {
+                    case RoundRobinBreakWriteOutcome.Success:
+                        row.SavedId = added!.Id;
+                        break;
+                    case RoundRobinBreakWriteOutcome.Invalid:
+                        failures.AddRange(breakErrors.Count == 0
+                            ? [new FormError(BreakRow.ErrorKey(index, "minutes"), "This break was refused. Check it and try again.")]
+                            : breakErrors.Select(error => new FormError(BreakRow.ErrorKey(index, error.Field), error.Message)));
+                        break;
+                    case RoundRobinBreakWriteOutcome.AlreadyExists:
+                        failures.Add(new FormError(
+                            BreakRow.ErrorKey(index, "afterSession"),
+                            $"There's already a break after Session {row.AfterSession}. Pick another session or lengthen that one."));
+                        break;
+                    case RoundRobinBreakWriteOutcome.Forbidden:
+                        forbidden = true;
+                        break;
+                }
+            }
+            catch (RoundRobinDataUnavailableException)
+            {
+                unavailable = true;
+            }
+        }
+
+        return new BreakSendResult(failures, forbidden, unavailable);
     }
 }

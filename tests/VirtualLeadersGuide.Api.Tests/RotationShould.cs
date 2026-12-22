@@ -1,8 +1,9 @@
 ﻿using VirtualLeadersGuide.Api.RoundRobins;
+using VirtualLeadersGuide.Api.Data;
 
 namespace VirtualLeadersGuide.Api.Tests;
 
-/// <remarks>Pure coverage of <see cref="Rotation"/> (VLG1-7-11, #155; ADR-0085): #144's algorithm and the Session times.</remarks>
+/// <remarks>Pure coverage of <see cref="Rotation"/> (VLG1-7-11, #155; ADR-0086): #144's algorithm and the Session times.</remarks>
 public class RotationShould
 {
     private static readonly Guid A = Guid.NewGuid();
@@ -71,5 +72,18 @@ public class RotationShould
         Assert.Equal([1, 2, 3], sessions.Select(s => s.Number));
         Assert.Equal([startsAt, startsAt.AddMinutes(45), startsAt.AddMinutes(90)], sessions.Select(s => s.StartsAt));
         Assert.Equal(startsAt.AddMinutes(130), sessions[^1].EndsAt);
+    }
+
+    [Fact]
+    public void LetABreakReplaceTheChangeoverAtItsGap_ForSessions()
+    {
+        var startsAt = new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero);
+        RoundRobinBreak snack = RoundRobinBreak.Create(Guid.NewGuid(), Guid.NewGuid(), afterSession: 2, minutes: 30);
+
+        IReadOnlyList<GridSession> sessions = Rotation.Sessions(startsAt, 40, 5, 4, [snack]);
+
+        Assert.Equal(
+            [startsAt, startsAt.AddMinutes(45), startsAt.AddMinutes(115), startsAt.AddMinutes(160)],
+            sessions.Select(s => s.StartsAt));
     }
 }

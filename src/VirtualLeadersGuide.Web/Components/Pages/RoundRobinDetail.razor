@@ -41,10 +41,17 @@
                 <RadzenBreadCrumbItem Text="@screenName.ToUpperInvariant()" />
             </RadzenBreadCrumb>
 
+            @if (BreaksNotSaved is > 0 && !noticeDismissed)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" AllowClose="true" Close="@(() => noticeDismissed = true)"
+                             Style="margin-block-end: 1rem;"
+                             Text="@($"The Round Robin was created, but {BreaksNotSaved} {(BreaksNotSaved == 1 ? "break wasn't" : "breaks weren't")} saved. Add {(BreaksNotSaved == 1 ? "it" : "them")} from Edit name & timing.")" />
+            }
+
             <div class="rrd-header">
                 <div>
                     <h1>@roundRobin!.Title</h1>
-                    <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone)</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">ROUND ROBIN · @SessionSchedule.TimingLine(roundRobin, zone, Gaps)</RadzenText>
                 </div>
                 <RadzenButton Text="Edit name &amp; timing" ButtonStyle="ButtonStyle.Light" Click="@(() => EditTimingAsync(gate.Event))" />
             </div>

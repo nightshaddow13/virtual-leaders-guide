@@ -7,7 +7,7 @@ using VirtualLeadersGuide.Api.RoundRobins;
 namespace VirtualLeadersGuide.Api.Tests;
 
 /// <remarks>
-/// Coverage for <c>GET /api/roundRobinGrids/{id}</c> (VLG1-7-11, #155; ADR-0085): the resolved grid, Admin/assigned-Director
+/// Coverage for <c>GET /api/roundRobinGrids/{id}</c> (VLG1-7-11, #155; ADR-0086): the resolved grid, Admin/assigned-Director
 /// scoping, and that the grid follows participation and timing with no write step.
 /// </remarks>
 public class RoundRobinGridEndpointShould : IAsyncLifetime
@@ -129,6 +129,20 @@ public class RoundRobinGridEndpointShould : IAsyncLifetime
         HttpResponseMessage response = await client.GetAsync(Url(_roundRobin.Id));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TimeTheSessionsAroundABreak_ForGet()
+    {
+        await SeedAsync();
+        await _factory.CreateRoundRobinBreakAsync(_event.Id, _roundRobin.Id, afterSession: 2, minutes: 30);
+        using HttpClient client = AdminClient();
+
+        RoundRobinGridResponse grid = (await client.GetFromJsonAsync<RoundRobinGridResponse>(Url(_roundRobin.Id)))!;
+
+        Assert.Equal(
+            [_roundRobin.StartsAt, _roundRobin.StartsAt.AddMinutes(45), _roundRobin.StartsAt.AddMinutes(115), _roundRobin.StartsAt.AddMinutes(160)],
+            grid.Sessions.Select(s => s.StartsAt));
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 namespace VirtualLeadersGuide.Api.RoundRobins;
 
-/// <summary>A Round Robin's computed grid, resolved for display (ADR-0085).</summary>
+/// <summary>A Round Robin's computed grid, resolved for display (ADR-0086).</summary>
 /// <param name="Sessions">The Sessions, in order.</param>
 /// <param name="Stations">The participating Stations, in order.</param>
 /// <param name="Rows">One row per participating Group, in order.</param>

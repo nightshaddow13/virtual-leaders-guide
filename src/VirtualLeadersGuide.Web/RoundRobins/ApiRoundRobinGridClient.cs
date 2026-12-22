@@ -8,7 +8,7 @@ namespace VirtualLeadersGuide.Web.RoundRobins;
 /// <remarks>
 /// Mirrors <see cref="ApiRoundRobinGroupClient"/>'s shape: typed outcomes for the expected non-2xx responses and
 /// <see cref="RoundRobinDataUnavailableException"/> for everything else. Plain JSON rather than JSON:API, since the grid
-/// is computed on every read and never stored (ADR-0085).
+/// is computed on every read and never stored (ADR-0086).
 /// </remarks>
 public sealed class ApiRoundRobinGridClient(InternalApiClient apiClient)
 {

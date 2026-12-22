@@ -182,7 +182,7 @@ public sealed class ApiRoundRobinClient(InternalApiClient apiClient)
 
 
     /// <remarks>Each error becomes a <see cref="FormError"/> on the field its pointer ends in, worded with the Api's own detail (or title), so a rejection the client check let through reads the same as one it caught.</remarks>
-    private static async Task<IReadOnlyList<FormError>> ReadFieldErrorsAsync(
+    internal static async Task<IReadOnlyList<FormError>> ReadFieldErrorsAsync(
         HttpResponseMessage response, CancellationToken cancellationToken)
     {
         ErrorDocument document = await ReadAsync<ErrorDocument>(response, cancellationToken);

@@ -97,10 +97,20 @@ _Avoid_: Den, Patrol (program-specific — this app stays theme-neutral, see Eve
 
 **Session**:
 One timed slot in a Round Robin, identified by its ordinal ("Session 1", "Session 2"). Not separately
-authored and not a stored row: a Round Robin holds a start time, a session duration, and a changeover gap, and
-every Session's clock time is computed from them — re-timing a day that ran late is one edit, not one edit per
-remaining Session.
+authored and not a stored row: a Round Robin holds a start time, a session duration, a Changeover and any
+Breaks, and every Session's clock time is computed from them — re-timing a day that ran late is one edit, not one
+edit per remaining Session.
 _Avoid_: Slot, Round, Period
+
+**Changeover**:
+The time Groups get to move from one Session to the next. The same at every gap between Sessions, unless a Break
+replaces it at that gap.
+
+**Break**:
+A named pause between two Sessions, taken by every Group at once, replacing the Changeover at that gap. Not a
+Session and holds no Stops. A Round Robin has at most one Break per gap, never one after its last Session, and a
+Break with no label reads "Break".
+_Avoid_: Recess, Intermission
 
 **Station**:
 The role a Section plays inside a Round Robin: one place a Group is sent for one Session. A Section is a

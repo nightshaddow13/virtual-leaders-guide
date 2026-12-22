@@ -24,6 +24,9 @@ public partial class RoundRobinDetail
     private ApiRoundRobinClient RoundRobinClient { get; set; } = default!;
 
     [Inject]
+    private ApiRoundRobinBreakClient BreakClient { get; set; } = default!;
+
+    [Inject]
     private ApiPlacementClient PlacementClient { get; set; } = default!;
 
     [Inject]
@@ -47,11 +50,18 @@ public partial class RoundRobinDetail
     [Parameter]
     public Guid RoundRobinId { get; set; }
 
+    /// <summary>Set by the create dialog when the Round Robin was made but some of its Breaks weren't saved (P7-18, #247).</summary>
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "breaksNotSaved")]
+    public int? BreaksNotSaved { get; set; }
+
     private enum PageState { Loading, Denied, NotFound, Unavailable, Ready }
 
     private PageState state = PageState.Loading;
     private RoundRobinDto? roundRobin;
     private RoundRobinGridDto? grid;
+    private IReadOnlyList<RoundRobinBreakDto> breaks = [];
+    private bool noticeDismissed;
     private PlacementTreeDto tree = PlacementTreeDto.Empty;
     private IReadOnlyList<GroupDto> groups = [];
     private IReadOnlyList<RoundRobinGroupDto> participatingGroups = [];
@@ -100,6 +110,7 @@ public partial class RoundRobinDetail
                 return;
             }
 
+            breaks = await BreakClient.ListAsync(dto.Id, CancellationToken.None);
             roundRobin = dto;
             tree = loaded;
             SubTabDto? subTab = dto.SubTabId is { } subTabId ? loaded.SubTabs.FirstOrDefault(s => s.Id == subTabId) : null;
@@ -130,7 +141,8 @@ public partial class RoundRobinDetail
 
     /// <remarks>
     /// The dialog closes with the saved <see cref="RoundRobinDto"/>, which replaces the one on screen so the
-    /// heading, tab title and Session times all follow with no second read. Any other close is a Cancel.
+    /// heading, tab title and Session times all follow. The Breaks are read again, since saving may have added some
+    /// and lowering the Session count deletes the ones left without a Session after them. Any other close is a Cancel.
     /// </remarks>
     private async Task EditTimingAsync(EventDto eventDto)
     {
@@ -139,6 +151,7 @@ public partial class RoundRobinDetail
             new Dictionary<string, object?>
             {
                 [nameof(RoundRobinTimingDialog.Existing)] = roundRobin,
+                [nameof(RoundRobinTimingDialog.ExistingBreaks)] = breaks,
                 [nameof(RoundRobinTimingDialog.EventStartsAt)] = eventDto.StartsAt,
                 [nameof(RoundRobinTimingDialog.EventEndsAt)] = eventDto.EndsAt
             },
@@ -147,9 +160,21 @@ public partial class RoundRobinDetail
         if (result is RoundRobinDto saved)
         {
             roundRobin = saved;
+            try
+            {
+                breaks = await BreakClient.ListAsync(saved.Id, CancellationToken.None);
+            }
+            catch (RoundRobinDataUnavailableException)
+            {
+                state = PageState.Unavailable;
+            }
+
             await RefreshGridAsync();
         }
     }
+
+    /// <remarks>The loaded Breaks as the gaps <see cref="SessionSchedule"/> reads, so the caption and the Session list move with them.</remarks>
+    private IReadOnlyList<BreakGap> Gaps => [.. breaks.Select(b => b.ToGap())];
 
     /// <remarks>
     /// The Stations panel's <c>OnStale</c>: a write found the page's tree out of date (a Section reaped, a Station added
@@ -213,7 +238,7 @@ public partial class RoundRobinDetail
 
     /// <summary>
     /// Reads the grid again after anything that could change it: a Station or Group added or removed, a timing save, or a
-    /// reload after a stale write. The grid is computed on every read (ADR-0085), so there is nothing to patch locally.
+    /// reload after a stale write. The grid is computed on every read (ADR-0086), so there is nothing to patch locally.
     /// </summary>
     private async Task RefreshGridAsync()
     {

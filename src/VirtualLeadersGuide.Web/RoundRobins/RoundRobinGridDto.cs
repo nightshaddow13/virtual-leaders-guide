@@ -1,6 +1,6 @@
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
-/// <summary>A Round Robin's computed grid, as Api serves it from <c>/api/roundRobinGrids/{id}</c> (VLG1-7-11, #155; ADR-0085).</summary>
+/// <summary>A Round Robin's computed grid, as Api serves it from <c>/api/roundRobinGrids/{id}</c> (VLG1-7-11, #155; ADR-0086).</summary>
 /// <param name="Sessions">The Sessions, in order.</param>
 /// <param name="Stations">The participating Stations, in order.</param>
 /// <param name="Rows">One row per participating Group, in order.</param>
