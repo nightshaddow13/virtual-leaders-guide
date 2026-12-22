@@ -367,8 +367,7 @@ public class PlacementManagementScenarios : E2ETestBase
     /// <remarks>
     /// Waits for the Tab field to clear once "Place it" lands. The field keeps what was typed until the server's
     /// re-render empties it, so filling it again first would type the same text over itself (no <c>change</c> event
-    /// on Tab) and then be wiped by that re-render. Before #268 the field was always blank after a commit, which hid
-    /// the race.
+    /// on Tab) and then be wiped by that re-render.
     /// </remarks>
     private async Task PlaceAsync(string tab)
     {
