@@ -319,6 +319,28 @@ public abstract class E2ETestBase : PageTest
             Fixture.WebBaseUrl, Fixture.AdminAllowlistedEmail, TestCredentials.KnownPassword);
     }
 
+    /// <summary>
+    /// Sets a 1920x1080 window. Wide enough that a dialog pushed off centre by the page's centred main column
+    /// shows clearly (about 408px at this width, 88px at the default 1280); see <see cref="ExpectDialogCentredAsync"/>.
+    /// </summary>
+    protected Task UseWideViewportAsync() => Page.SetViewportSizeAsync(1920, 1080);
+
+    /// <summary>
+    /// Asserts the open dialog is centred in the window, to within 2px on each axis (ADR-0034, P14-2 amendment).
+    /// </summary>
+    /// <remarks>Only a real browser has a layout to measure, so bUnit can't cover this.</remarks>
+    protected async Task ExpectDialogCentredAsync()
+    {
+        PageViewportSizeResult viewport = Page.ViewportSize!;
+        LocatorBoundingBoxResult box = (await Page.Locator(".rz-dialog").BoundingBoxAsync())!;
+        double dialogX = box.X + box.Width / 2;
+        double dialogY = box.Y + box.Height / 2;
+
+        Assert.True(
+            Math.Abs(dialogX - viewport.Width / 2.0) <= 2 && Math.Abs(dialogY - viewport.Height / 2.0) <= 2,
+            $"The dialog is off centre: its centre is ({dialogX}, {dialogY}), the window's is ({viewport.Width / 2.0}, {viewport.Height / 2.0}).");
+    }
+
     /// <summary>Registers <paramref name="id"/> for deletion in <see cref="DisposeAsync"/> (ADR-0039).</summary>
     /// <remarks>
     /// For a User seeded some way other than <see cref="CreateTrackedUserAsync"/> (e.g. one whose

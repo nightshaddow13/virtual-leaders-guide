@@ -54,6 +54,7 @@ public class InfoPageManagementScenarios : E2ETestBase
             (Guid eventId, _) = await CreateEventAsync("Info Page Edit Host");
             Guid infoPageId = await CreateInfoPageAsync(eventId, "Original Title");
 
+            await UseWideViewportAsync();
             string renamedTo = $"e2e-Renamed {Guid.NewGuid():n}";
             await Page.GotoAsync(InfoPageEditorUrl(eventId, infoPageId));
             await Page.Locator("#Title").FillAsync(renamedTo);
@@ -67,10 +68,32 @@ public class InfoPageManagementScenarios : E2ETestBase
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
             ILocator dialog = Page.Locator(".rz-dialog-content");
             await Expect(dialog).ToBeVisibleAsync(InteractiveVisible());
+            await ExpectDialogCentredAsync();
             await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true }).ClickAsync();
 
             await Expect(row).Not.ToBeVisibleAsync(
                 InteractiveVisible());
+        });
+
+    /// <remarks>The editor hosts its own <c>RadzenComponents</c>, so its dialog is a separate layout case from the list's (P14-2, #243).</remarks>
+    [Fact(DisplayName = "Given an existing InfoPage, when an Admin deletes it from its edit page, then the confirmation opens centred and the page is removed from the list")]
+    public async Task GivenAnExistingInfoPage_WhenAnAdminDeletesItFromItsEditPage_ThenTheConfirmationOpensCentredAndThePageIsRemovedFromTheList() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("Info Page Editor Delete Host");
+            Guid infoPageId = await CreateInfoPageAsync(eventId, "Deleted From Editor");
+
+            await UseWideViewportAsync();
+            await Page.GotoAsync(InfoPageEditorUrl(eventId, infoPageId));
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Delete info page" }).ClickAsync();
+
+            ILocator dialog = Page.Locator(".rz-dialog-content");
+            await Expect(dialog).ToBeVisibleAsync(InteractiveVisible());
+            await ExpectDialogCentredAsync();
+            await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true }).ClickAsync();
+
+            await Expect(Page).ToHaveURLAsync(InfoPageListUrl(eventId), InteractiveUrl());
         });
 
     /// <remarks>Pins ADR-0059: an assigned Director gets the exact same full CRUD an Admin does - unlike Event's own details, which stay Admin-only.</remarks>
