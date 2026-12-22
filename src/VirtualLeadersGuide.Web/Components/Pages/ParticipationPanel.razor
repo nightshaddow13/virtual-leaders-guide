@@ -1,0 +1,58 @@
+@using VirtualLeadersGuide.Web.RoundRobins
+@* The list-and-add panel Stations and Groups share on the Round Robin page (wireframe 7d; the empty state is 7f). P7-9, #153; P7-10, #154. *@
+
+<RadzenCard Variant="Variant.Outlined" class="rrp-panel" role="region" aria-label="@Title">
+    <div class="rrp-head">
+        <h2>@Title</h2>
+        <span class="rrp-summary">@Summary</span>
+    </div>
+
+    @if (HasNone)
+    {
+        <p class="rrp-empty" role="status">@Empty</p>
+    }
+    else
+    {
+        @if (Rows.Count > 0)
+        {
+            <ol class="rrp-list" aria-label="@Title">
+                @foreach (ParticipationRow row in Rows)
+                {
+                    <li @key="row.Id">
+                        <span class="rrp-position">@row.Position</span>
+                        @if (row.Color is not null)
+                        {
+                            <span class="rrp-stripe" aria-hidden="true" style="background: @row.Color"></span>
+                        }
+                        <span class="rrp-name">
+                            @row.Name
+                            @if (row.Detail is not null)
+                            {
+                                <span class="rrp-detail">· @row.Detail</span>
+                            }
+                        </span>
+                        <button type="button" class="rrp-remove" aria-label="Remove @row.Name"
+                                disabled="@busy" @onclick="() => WriteAsync(() => Remove(row.Id), null)">&times;</button>
+                    </li>
+                }
+            </ol>
+        }
+
+        <div class="rrp-add">
+            <RadzenDropDown TValue="Guid?" Data="@Addable" @bind-Value="selectedId"
+                            TextProperty="@nameof(ParticipationOption.Name)" ValueProperty="@nameof(ParticipationOption.Id)"
+                            Placeholder="@(AllAdded ? AllAddedPlaceholder : AddPlaceholder)"
+                            Disabled="@(AllAdded || busy)" AllowClear="false" class="rrp-select"
+                            aria-label="@AddLabel" />
+            <RadzenButton Text="Add" ButtonStyle="ButtonStyle.Light" Click="AddSelectedAsync"
+                          Disabled="@(selectedId is null || busy)" />
+        </div>
+
+        <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">@Caption</RadzenText>
+    }
+
+    @if (message is not null)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" AllowClose="false" Text="@message" />
+    }
+</RadzenCard>

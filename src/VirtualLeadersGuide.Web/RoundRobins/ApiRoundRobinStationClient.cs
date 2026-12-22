@@ -22,12 +22,12 @@ public sealed class ApiRoundRobinStationClient(InternalApiClient apiClient)
     /// <param name="sectionId">The Section to add.</param>
     /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
     /// <returns>
-    /// <see cref="RoundRobinStationWriteOutcome.Success"/> with the created Station;
-    /// <see cref="RoundRobinStationWriteOutcome.Forbidden"/>; <see cref="RoundRobinStationWriteOutcome.Invalid"/> when
+    /// <see cref="ParticipationWriteOutcome.Success"/> with the created Station;
+    /// <see cref="ParticipationWriteOutcome.Forbidden"/>; <see cref="ParticipationWriteOutcome.Invalid"/> when
     /// the Section can't be a Station on this screen (or the Round Robin is gone); or
-    /// <see cref="RoundRobinStationWriteOutcome.AlreadyStation"/>.
+    /// <see cref="ParticipationWriteOutcome.AlreadyTakingPart"/>.
     /// </returns>
-    public async Task<(RoundRobinStationWriteOutcome Outcome, RoundRobinStationDto? Station)> AddAsync(
+    public async Task<(ParticipationWriteOutcome Outcome, RoundRobinStationDto? Station)> AddAsync(
         Guid roundRobinId, Guid sectionId, CancellationToken cancellationToken)
     {
         var body = new TierDocument<RoundRobinStationAttributesDto>
@@ -44,29 +44,29 @@ public sealed class ApiRoundRobinStationClient(InternalApiClient apiClient)
         switch (response.StatusCode)
         {
             case HttpStatusCode.Forbidden:
-                return (RoundRobinStationWriteOutcome.Forbidden, null);
+                return (ParticipationWriteOutcome.Forbidden, null);
             case HttpStatusCode.UnprocessableEntity:
-                return (RoundRobinStationWriteOutcome.Invalid, null);
+                return (ParticipationWriteOutcome.Invalid, null);
             case HttpStatusCode.Conflict:
                 string? code = await ErrorDocument.ReadCodeAsync(response, JsonOptions, cancellationToken);
                 return code == PlacementErrorCodes.StationDuplicate
-                    ? (RoundRobinStationWriteOutcome.AlreadyStation, null)
+                    ? (ParticipationWriteOutcome.AlreadyTakingPart, null)
                     : throw Unexpected(response);
         }
 
         EnsureExpectedStatus(response, HttpStatusCode.Created);
         var created = await ReadAsync<TierDocument<RoundRobinStationAttributesDto>>(response, cancellationToken);
-        return (RoundRobinStationWriteOutcome.Success, ToDto(created.Data));
+        return (ParticipationWriteOutcome.Success, ToDto(created.Data));
     }
 
     /// <summary>Removes a Station. The Section itself, and its Activities, are untouched.</summary>
     /// <param name="id">The Station row's id.</param>
     /// <param name="cancellationToken">Propagated to the underlying HTTP call.</param>
     /// <returns>
-    /// <see cref="RoundRobinStationWriteOutcome.Success"/> - a 404 counts too, since a Station that is already gone is
-    /// the outcome the caller wanted - or <see cref="RoundRobinStationWriteOutcome.Forbidden"/>.
+    /// <see cref="ParticipationWriteOutcome.Success"/> - a 404 counts too, since a Station that is already gone is
+    /// the outcome the caller wanted - or <see cref="ParticipationWriteOutcome.Forbidden"/>.
     /// </returns>
-    public async Task<RoundRobinStationWriteOutcome> RemoveAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<ParticipationWriteOutcome> RemoveAsync(Guid id, CancellationToken cancellationToken)
     {
         using var request = NewRequest(HttpMethod.Delete, $"{StationsPath}/{id}");
         using HttpResponseMessage response = await SendAsync(apiClient, request, cancellationToken);
@@ -74,13 +74,13 @@ public sealed class ApiRoundRobinStationClient(InternalApiClient apiClient)
         switch (response.StatusCode)
         {
             case HttpStatusCode.Forbidden:
-                return RoundRobinStationWriteOutcome.Forbidden;
+                return ParticipationWriteOutcome.Forbidden;
             case HttpStatusCode.NotFound:
-                return RoundRobinStationWriteOutcome.Success;
+                return ParticipationWriteOutcome.Success;
         }
 
         EnsureExpectedStatus(response, HttpStatusCode.NoContent);
-        return RoundRobinStationWriteOutcome.Success;
+        return ParticipationWriteOutcome.Success;
     }
 
     /// <summary>Maps one wire-format resource to a <see cref="RoundRobinStationDto"/> - shared with <see cref="ApiPlacementClient"/>'s tree load.</summary>

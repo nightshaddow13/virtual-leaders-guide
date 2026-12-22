@@ -8,8 +8,7 @@ namespace VirtualLeadersGuide.Api.Data;
 /// A timed rotation plan owned by exactly one <see cref="Data.Tab"/> or <see cref="Data.SubTab"/> (CONTEXT.md's
 /// Round Robin entry, #144). Holds only its timing: every Session's clock time is computed from
 /// <see cref="StartsAt"/>, <see cref="SessionMinutes"/>, <see cref="ChangeoverMinutes"/> and
-/// <see cref="SessionCount"/> (ADR-0062). Its Stations are <see cref="RoundRobinStation"/> rows (P7-9, #153); it names
-/// no Groups yet.
+/// <see cref="SessionCount"/> (ADR-0062). Its Stations are <see cref="RoundRobinStation"/> rows (P7-9, #153) and its participating Groups are <see cref="RoundRobinGroup"/> rows (P7-10, #154).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -95,8 +94,10 @@ public class RoundRobin : Identifiable<Guid>
     public int SessionCount { get; set; }
 
     /// <summary>When the last Session ends - the instant that must fit inside the Event's dates.</summary>
-    public DateTimeOffset EndsAt =>
-        StartsAt.AddMinutes((SessionCount - 1) * (SessionMinutes + ChangeoverMinutes) + SessionMinutes);
+    /// <param name="breaks">This Round Robin's Breaks, each replacing the changeover at its gap (ADR-0085).</param>
+    /// <returns>The end of the last Session.</returns>
+    public DateTimeOffset EndsAt(IEnumerable<RoundRobinBreak> breaks) =>
+        RoundRobinSchedule.EndsAt(StartsAt, SessionMinutes, ChangeoverMinutes, SessionCount, breaks);
 
     /// <summary>Creates a new <see cref="RoundRobin"/> from already-valid values - used by test seeding.</summary>
     /// <param name="eventId">The Event this Round Robin belongs to.</param>

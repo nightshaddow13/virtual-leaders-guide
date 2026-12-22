@@ -67,9 +67,10 @@ public partial class ScreenList
             },
             new DialogOptions { Width = "520px", CloseDialogOnOverlayClick = false });
 
-        if (result is Guid roundRobinId)
+        if (result is RoundRobinCreated created)
         {
-            NavigationManager.NavigateTo($"dashboard/events/{EventId}/round-robins/{roundRobinId}");
+            string notice = created.BreaksNotSaved > 0 ? $"?breaksNotSaved={created.BreaksNotSaved}" : "";
+            NavigationManager.NavigateTo($"dashboard/events/{EventId}/round-robins/{created.Id}{notice}");
             return;
         }
 

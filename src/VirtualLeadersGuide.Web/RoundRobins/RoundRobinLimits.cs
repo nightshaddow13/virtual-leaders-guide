@@ -36,4 +36,7 @@ public static class RoundRobinLimits
 
     /// <summary>The changeover a new Round Robin starts with.</summary>
     public const int DefaultChangeoverMinutes = 5;
+
+    /// <summary>The length a new Break starts with.</summary>
+    public const int DefaultBreakMinutes = 30;
 }

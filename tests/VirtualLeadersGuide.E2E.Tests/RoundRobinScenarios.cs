@@ -225,21 +225,21 @@ public class RoundRobinScenarios : E2ETestBase
             await CreateAndSignInDirectorAsync(eventId);
             await OpenScreensAsync(eventId);
             await Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" }).ClickAsync();
-            await Expect(Page.Locator(".rrs-summary")).ToHaveTextAsync("0 of 2 Sections", InteractiveText());
+            await Expect(StationsPanel.Locator(".rrp-summary")).ToHaveTextAsync("0 of 2 Sections", InteractiveText());
 
             await AddStationAsync(canoeing);
             await AddStationAsync(fieldGames);
-            await Expect(Page.Locator(".rrs-summary")).ToHaveTextAsync("2 of 2 Sections", InteractiveText());
-            await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(2, InteractiveCount());
-            await Expect(Page.Locator(".rz-dropdown")).ToContainTextAsync("Every Section here is already a Station", InteractiveContainText());
+            await Expect(StationsPanel.Locator(".rrp-summary")).ToHaveTextAsync("2 of 2 Sections", InteractiveText());
+            await Expect(StationsPanel.Locator(".rrp-list li")).ToHaveCountAsync(2, InteractiveCount());
+            await Expect(StationsPanel.Locator(".rz-dropdown")).ToContainTextAsync("Every Section here is already a Station", InteractiveContainText());
 
             await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Remove {canoeing}" }).ClickAsync();
-            await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(1, InteractiveCount());
+            await Expect(StationsPanel.Locator(".rrp-list li")).ToHaveCountAsync(1, InteractiveCount());
 
             await Page.ReloadAsync();
-            await Expect(Page.Locator(".rrs-summary")).ToHaveTextAsync("1 of 2 Sections", InteractiveText());
-            await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(1, InteractiveCount());
-            await Expect(Page.Locator(".rrs-list")).ToContainTextAsync(fieldGames, InteractiveContainText());
+            await Expect(StationsPanel.Locator(".rrp-summary")).ToHaveTextAsync("1 of 2 Sections", InteractiveText());
+            await Expect(StationsPanel.Locator(".rrp-list li")).ToHaveCountAsync(1, InteractiveCount());
+            await Expect(StationsPanel.Locator(".rrp-list")).ToContainTextAsync(fieldGames, InteractiveContainText());
         });
 
     [Fact(DisplayName = "Given two Tabs that each hold a Section, when a Director opens Add a Section on one Tab's Round Robin, then only that Tab's Section is offered")]
@@ -254,22 +254,179 @@ public class RoundRobinScenarios : E2ETestBase
             await CreateAndPlaceActivityAsync(eventId, otherTab, theirs);
             await CreateRoundRobinAsync(eventId, tab);
 
-            await Page.Locator(".rz-dropdown").ClickAsync();
+            await StationsPanel.Locator(".rz-dropdown").ClickAsync();
 
             await Expect(Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = mine })).ToBeVisibleAsync(InteractiveVisible());
             await Expect(Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = theirs })).ToHaveCountAsync(0, InteractiveCount());
         });
+    [Fact(DisplayName = "Given the edit dialog, when a Break is added after Session 2, then the header shows the later end and the Break, and reopening shows it read-only")]
+    public async Task GivenARoundRobin_WhenABreakIsAdded_ThenTheHeaderNamesItAndItReopensReadOnly() =>
+        await RunAsync(async () =>
+        {
+            await CreateRoundRobinForBreaksAsync("Break Host");
+
+            await OpenEditDialogAsync();
+            await AddBreakAsync("2", "30", "Snack break");
+            await Expect(Page.Locator(".rz-dialog .rrt-slots")).ToContainTextAsync("Snack break · 10:25–10:55", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(5, InteractiveCount());
+            await Expect(Page.Locator(".rz-text-overline").First).ToContainTextAsync("SNACK BREAK 10:25–10:55", InteractiveContainText());
+            await Page.ReloadAsync();
+            await OpenEditDialogAsync();
+            await Expect(Page.Locator("#Break0Label")).ToHaveValueAsync("Snack break", InteractiveValue());
+            await Expect(Page.Locator("#Break0Minutes")).ToBeDisabledAsync(new LocatorAssertionsToBeDisabledOptions { Timeout = InteractiveTimeoutMs });
+            await Expect(Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Remove this break" })).ToHaveCountAsync(0, InteractiveCount());
+        });
+
+    [Fact(DisplayName = "Given a Round Robin near the Event's end, when a Break pushes it past the end, then the dialog explains and nothing is saved")]
+    public async Task GivenARoundRobin_WhenABreakRunsPastTheEvent_ThenTheDialogExplainsAndSavesNothing() =>
+        await RunAsync(async () =>
+        {
+            await CreateRoundRobinForBreaksAsync("Break Fit Host");
+
+            await OpenEditDialogAsync();
+            await Page.Locator("#RoundRobinStartsAt").FillAsync("2028-06-14T13:00");
+            await AddBreakAsync("2", "120", "Long lunch");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator(".rz-dialog [role=alert]")).ToContainTextAsync("after the Event ends", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Cancel" }).ClickAsync();
+            await Page.ReloadAsync();
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(4, InteractiveCount());
+            await Expect(Page.GetByText("Long lunch")).ToHaveCountAsync(0, InteractiveCount());
+        });
+
+    [Fact(DisplayName = "Given a saved Break after Session 2, when the Session count is lowered to 2, then the dialog warns and the Break is gone after saving")]
+    public async Task GivenASavedBreak_WhenTheSessionCountIsLoweredBelowIt_ThenTheBreakGoesWithTheSession() =>
+        await RunAsync(async () =>
+        {
+            await CreateRoundRobinForBreaksAsync("Break Prune Host");
+            await OpenEditDialogAsync();
+            await AddBreakAsync("2", "30", "Snack break");
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(5, InteractiveCount());
+
+            await OpenEditDialogAsync();
+            ILocator fewer = Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Fewer sessions" });
+            await fewer.ClickAsync();
+            await fewer.ClickAsync();
+            await Expect(Page.Locator(".rz-dialog .rrt-reduction")).ToContainTextAsync("snack break after Session 2 goes with it", InteractiveContainText());
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
+
+            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(2, InteractiveCount());
+            await OpenEditDialogAsync();
+            await Expect(Page.Locator(".rz-dialog")).ToContainTextAsync("Breaks · none", InteractiveContainText());
+        });
+
+    private async Task AddBreakAsync(string after, string minutes, string label)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "+ Add a break" }).ClickAsync();
+        await Page.Locator("#Break0After").SelectOptionAsync(after);
+        await Page.Locator("#Break0Minutes").FillAsync(minutes);
+        await Page.Locator("#Break0Minutes").PressAsync("Tab");
+        await Page.Locator("#Break0Label").FillAsync(label);
+    }
+
+    private async Task<string> CreateRoundRobinForBreaksAsync(string label)
+    {
+        await SignInAsAdminAsync();
+        (Guid eventId, _) = await CreateEventWithDatesAsync(label);
+        string tab = Unique("Saturday");
+        await CreateAndPlaceActivityAsync(eventId, tab);
+        await CreateRoundRobinAsync(eventId, tab);
+        return tab;
+    }
+
+
+    [Fact(DisplayName = "Given a Round Robin and an Event with three Groups, when a Director adds two Groups and removes one, then the other survives a reload")]
+    public async Task GivenARoundRobinAndAnEventWithThreeGroups_WhenADirectorAddsTwoGroupsAndRemovesOne_ThenTheRemainingGroupSurvivesAReload() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Groups Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+            string roundRobinUrl = Page.Url;
+            string den1 = Unique("Den 1"), den2 = Unique("Den 2");
+            await CreateGroupAsync(eventId, den1);
+            await CreateGroupAsync(eventId, den2);
+            await CreateGroupAsync(eventId, Unique("Den 3"));
+            await SignOutAsync();
+            await CreateAndSignInDirectorAsync(eventId);
+            await Page.GotoAsync(roundRobinUrl);
+            await Expect(GroupsPanel.Locator(".rrp-summary")).ToHaveTextAsync("0 of 3 Groups", InteractiveText());
+
+            await AddGroupToRoundRobinAsync(den1);
+            await AddGroupToRoundRobinAsync(den2);
+            await Expect(GroupsPanel.Locator(".rrp-summary")).ToHaveTextAsync("2 of 3 Groups", InteractiveText());
+            await Expect(GroupsPanel.Locator(".rrp-list li")).ToHaveCountAsync(2, InteractiveCount());
+
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Remove {den1}" }).ClickAsync();
+            await Expect(GroupsPanel.Locator(".rrp-list li")).ToHaveCountAsync(1, InteractiveCount());
+
+            await Page.ReloadAsync();
+            await Expect(GroupsPanel.Locator(".rrp-summary")).ToHaveTextAsync("1 of 3 Groups", InteractiveText());
+            await Expect(GroupsPanel.Locator(".rrp-list li")).ToHaveCountAsync(1, InteractiveCount());
+            await Expect(GroupsPanel.Locator(".rrp-list")).ToContainTextAsync(den2, InteractiveContainText());
+        });
+
+    [Fact(DisplayName = "Given an Event with no Groups, when a Director opens its Round Robin, then the Groups panel says so and links to the Groups screen")]
+    public async Task GivenAnEventWithNoGroups_WhenTheDirectorOpensTheRoundRobin_ThenTheGroupsPanelLinksToTheGroupsScreen() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("No Groups Host");
+            string tab = Unique("Saturday");
+            await CreateAndPlaceActivityAsync(eventId, tab);
+            await CreateRoundRobinAsync(eventId, tab);
+            await SignOutAsync();
+            await CreateAndSignInDirectorAsync(eventId);
+            await OpenScreensAsync(eventId);
+            await Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" }).ClickAsync();
+
+            await Expect(GroupsPanel).ToContainTextAsync("This Event has no Groups yet", InteractiveContainText());
+            await GroupsPanel.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Groups screen" }).ClickAsync();
+
+            await Expect(Page).ToHaveURLAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/groups").ToString(), InteractiveUrl());
+        });
 
     private static string Unique(string label) => $"e2e-{label} {Guid.NewGuid():n}";
+
+    /// <remarks>The Stations and Groups panels are each a named region, so a locator can't match both.</remarks>
+    private ILocator StationsPanel => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Stations" });
+
+    /// <inheritdoc cref="StationsPanel"/>
+    private ILocator GroupsPanel => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Groups" });
+
+    /// <remarks>Adds a Group to the Event on its Groups screen, so it can then be chosen on a Round Robin.</remarks>
+    private async Task CreateGroupAsync(Guid eventId, string name)
+    {
+        await Page.GotoAsync(new Uri(Fixture.WebBaseUrl, $"dashboard/events/{eventId}/groups").ToString());
+        await Page.Locator("#Name").FillAsync(name);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Add group" }).ClickAsync();
+        await Expect(Page.GetByText("Group added").First).ToBeVisibleAsync(InteractiveVisible());
+    }
+
+    /// <remarks>Picks <paramref name="group"/> in the Groups panel's dropdown and adds it, then waits for it to appear in the list.</remarks>
+    private async Task AddGroupToRoundRobinAsync(string group)
+    {
+        int before = await GroupsPanel.Locator(".rrp-list li").CountAsync();
+        await GroupsPanel.Locator(".rz-dropdown").ClickAsync();
+        await Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = group }).ClickAsync();
+        await GroupsPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add", Exact = true }).ClickAsync();
+        await Expect(GroupsPanel.Locator(".rrp-list li")).ToHaveCountAsync(before + 1, InteractiveCount());
+    }
 
     /// <remarks>Picks <paramref name="section"/> in the Stations panel's dropdown and adds it, then waits for it to appear in the list.</remarks>
     private async Task AddStationAsync(string section)
     {
-        int before = await Page.Locator(".rrs-list li").CountAsync();
-        await Page.Locator(".rz-dropdown").ClickAsync();
+        int before = await StationsPanel.Locator(".rrp-list li").CountAsync();
+        await StationsPanel.Locator(".rz-dropdown").ClickAsync();
         await Page.GetByRole(AriaRole.Option, new PageGetByRoleOptions { Name = section }).ClickAsync();
-        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Add", Exact = true }).ClickAsync();
-        await Expect(Page.Locator(".rrs-list li")).ToHaveCountAsync(before + 1, InteractiveCount());
+        await StationsPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add", Exact = true }).ClickAsync();
+        await Expect(StationsPanel.Locator(".rrp-list li")).ToHaveCountAsync(before + 1, InteractiveCount());
     }
 
     /// <remarks>Opens the dialog on the Round Robin page the browser is already on.</remarks>

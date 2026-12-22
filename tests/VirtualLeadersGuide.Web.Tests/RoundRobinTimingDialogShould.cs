@@ -33,8 +33,10 @@ public class RoundRobinTimingDialogShould : BunitContext
     }
 
     private IRenderedComponent<RoundRobinTimingDialog> RenderDialog(
-        HttpMessageHandler? handler = null, DateTimeOffset? eventStart = null, DateTimeOffset? eventEnd = null)
+        HttpMessageHandler? handler = null, DateTimeOffset? eventStart = null, DateTimeOffset? eventEnd = null,
+        HttpMessageHandler? breakHandler = null)
     {
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinBreakClient(breakHandler ?? StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError)));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinClient(handler ?? StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError)));
         var dialogService = Services.GetRequiredService<DialogService>();
         _open = dialogService.OpenAsync("New Round Robin", _ => builder => { });
@@ -210,7 +212,7 @@ public class RoundRobinTimingDialogShould : BunitContext
         cut.Find("form").Submit();
 
         Assert.True(_open!.IsCompleted);
-        Assert.Equal(id, (Guid)_open.Result);
+        Assert.Equal(new RoundRobinCreated(id, 0), (RoundRobinCreated)_open.Result);
     }
 
     [Fact]
@@ -284,14 +286,17 @@ public class RoundRobinTimingDialogShould : BunitContext
         StartsAt = new DateTimeOffset(2026, 6, 13, 9, 0, 0, TimeSpan.Zero), SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
     };
 
-    private IRenderedComponent<RoundRobinTimingDialog> RenderEdit(HttpMessageHandler? handler = null)
+    private IRenderedComponent<RoundRobinTimingDialog> RenderEdit(
+        HttpMessageHandler? handler = null, IReadOnlyList<RoundRobinBreakDto>? breaks = null, HttpMessageHandler? breakHandler = null)
     {
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinBreakClient(breakHandler ?? StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError)));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinClient(handler ?? StubHttpMessageHandler.RespondingWith(HttpStatusCode.InternalServerError)));
         var dialogService = Services.GetRequiredService<DialogService>();
         _open = dialogService.OpenAsync("Edit name & timing", _ => builder => { });
 
         return Render<RoundRobinTimingDialog>(parameters => parameters
             .Add(c => c.Existing, Saved)
+            .Add(c => c.ExistingBreaks, breaks ?? [])
             .Add(c => c.EventStartsAt, EventStart)
             .Add(c => c.EventEndsAt, EventEnd));
     }
@@ -439,5 +444,265 @@ public class RoundRobinTimingDialogShould : BunitContext
         cut.Find("form").Submit();
 
         Assert.Contains("Something went wrong saving the Round Robin", cut.Markup, StringComparison.Ordinal);
+    }
+
+    // --- Breaks (P7-18, #247; wireframe 7c) ---
+
+    private static readonly RoundRobinBreakDto SavedSnack = new()
+    {
+        Id = Guid.NewGuid(), RoundRobinId = Saved.Id, AfterSession = 2, Minutes = 30, Label = "Snack break"
+    };
+
+    private static HttpResponseMessage Json(HttpStatusCode status, object body) =>
+        new(status) { Content = System.Net.Http.Json.JsonContent.Create(body) };
+
+    /// <summary>Answers a Round Robin write, then each Break write, logging "METHOD path" as it goes; <paramref name="breakStatus"/> is the Break POST's answer.</summary>
+    private static StubHttpMessageHandler Api(List<string> log, Guid roundRobinId, HttpStatusCode breakStatus = HttpStatusCode.Created) =>
+        new(request =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            log.Add($"{request.Method} {path}");
+            if (path == "/api/roundRobinBreaks")
+            {
+                return breakStatus == HttpStatusCode.Created
+                    ? Json(HttpStatusCode.Created, new
+                    {
+                        data = new { type = "roundRobinBreaks", id = Guid.NewGuid().ToString(), attributes = new { roundRobinId, afterSession = 2, minutes = 30, label = "Snack break" } }
+                    })
+                    : Json(breakStatus, new { errors = new[] { new { status = "422", title = "Length is out of range.", detail = "A Break lasts 5 to 120 minutes.", source = new { pointer = "/data/attributes/minutes" } } } });
+            }
+
+            return request.Method == HttpMethod.Post
+                ? Json(HttpStatusCode.Created, new
+                {
+                    data = new { type = "roundRobins", id = roundRobinId.ToString(), attributes = new { tabId = TabId, subTabId = SubTabId, startsAt = EventStart, sessionMinutes = 40, changeoverMinutes = 5, sessionCount = 4 } }
+                })
+                : Json(HttpStatusCode.OK, new
+                {
+                    data = new { type = "roundRobins", id = roundRobinId.ToString(), attributes = new { tabId = TabId, subTabId = SubTabId, name = "Saturday", startsAt = Saved.StartsAt, sessionMinutes = 40, changeoverMinutes = 5, sessionCount = 4 } }
+                });
+        });
+
+    private static void AddBreakRow(IRenderedComponent<RoundRobinTimingDialog> cut) =>
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "+ Add a break").Click();
+
+    [Fact]
+    public void ShowNoBreaksAndOfferToAddOne_ForCreate()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(eventStart: EventStart, eventEnd: EventEnd);
+
+        Assert.Contains("Breaks · none", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".rrt-break"));
+        Assert.False(cut.FindAll("button").Single(b => b.TextContent.Trim() == "+ Add a break").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void ShiftEveryLaterSessionAndSayHowMuchLater_WhenABreakIsAdded()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(eventStart: EventStart, eventEnd: EventEnd);
+
+        AddBreakRow(cut);
+        cut.Find("#Break0After").Change("2");
+        cut.Find("#Break0Label").Change("Snack break");
+
+        Assert.Equal(
+            ["1 · 9:00–9:40", "2 · 9:45–10:25", "Snack break · 10:25–10:55", "3 · 10:55–11:35", "4 · 11:40–12:20"],
+            cut.FindAll(".rrt-slots li").Select(li => li.TextContent.Trim()));
+        Assert.Contains("Runs 9:00 AM – 12:20 PM (was 11:55 AM without the break).", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CallItBreak_WhenTheLabelIsBlank()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(eventStart: EventStart, eventEnd: EventEnd);
+
+        AddBreakRow(cut);
+
+        Assert.Contains(cut.FindAll(".rrt-slots li"), li => li.TextContent.Trim() == "Break · 9:40–10:10");
+    }
+
+    [Fact]
+    public void PutTheNextBreakInTheFirstFreeGap()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(eventStart: EventStart, eventEnd: EventEnd);
+
+        AddBreakRow(cut);
+        AddBreakRow(cut);
+
+        Assert.Equal(("1", "2"), (Value(cut, "Break0After"), Value(cut, "Break1After")));
+    }
+
+    [Fact]
+    public void DisableAddABreak_WhenEveryGapHasOne_OrThereIsOnlyOneSession()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(eventStart: EventStart, eventEnd: EventEnd);
+        cut.Find("#RoundRobinSessionCount").Change("2");
+        AddBreakRow(cut);
+
+        Assert.True(cut.FindAll("button").Single(b => b.TextContent.Trim() == "+ Add a break").HasAttribute("disabled"));
+
+        cut.Find("#RoundRobinSessionCount").Change("1");
+        Assert.True(cut.FindAll("button").Single(b => b.TextContent.Trim() == "+ Add a break").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void DropTheRow_WhenTheRemoveButtonIsClicked()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(eventStart: EventStart, eventEnd: EventEnd);
+        AddBreakRow(cut);
+
+        cut.Find("button[aria-label='Remove this break']").Click();
+
+        Assert.Empty(cut.FindAll(".rrt-break"));
+        Assert.Contains("Breaks · none", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExplainTheDuplicateGap_AndNotCallApi_WhenTwoRowsShareASession()
+    {
+        bool called = false;
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(
+            new StubHttpMessageHandler(_ => { called = true; return new HttpResponseMessage(HttpStatusCode.Created); }), EventStart, EventEnd);
+        AddBreakRow(cut);
+        AddBreakRow(cut);
+        cut.Find("#Break1After").Change("1");
+
+        cut.Find("form").Submit();
+
+        Assert.Contains("There's already a break after Session 1. Pick another session or lengthen that one.", cut.Markup, StringComparison.Ordinal);
+        Assert.False(called);
+    }
+
+    [Fact]
+    public void ExplainALengthOutOfRange_AndNotCallApi()
+    {
+        bool called = false;
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(
+            new StubHttpMessageHandler(_ => { called = true; return new HttpResponseMessage(HttpStatusCode.Created); }), EventStart, EventEnd);
+        AddBreakRow(cut);
+        cut.Find("#Break0Minutes").Change("4");
+
+        cut.Find("form").Submit();
+
+        Assert.Contains("A break lasts 5 to 120 minutes.", cut.Markup, StringComparison.Ordinal);
+        Assert.False(called);
+    }
+
+    [Fact]
+    public void ExplainARunPastTheEventsEnd_WhenABreakPushesTheLastSessionPastIt()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(
+            eventStart: EventStart, eventEnd: new DateTimeOffset(2026, 6, 13, 12, 0, 0, TimeSpan.Zero));
+        Fill(cut);
+        AddBreakRow(cut);
+
+        cut.Find("form").Submit();
+
+        Assert.Contains("4 sessions and 1 break would end at", cut.Find("[role=alert]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SaveTheRoundRobinThenItsBreaksInSessionOrder_AndCloseWithTheNewId_ForCreate()
+    {
+        var id = Guid.NewGuid();
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(Api(log, id), EventStart, EventEnd, breakHandler: Api(log, id));
+        AddBreakRow(cut);
+        AddBreakRow(cut);
+        cut.Find("#Break0After").Change("3");
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["POST /api/roundRobins", "POST /api/roundRobinBreaks", "POST /api/roundRobinBreaks"], log);
+        Assert.Equal(new RoundRobinCreated(id, 0), (RoundRobinCreated)_open!.Result);
+    }
+
+    [Fact]
+    public void CloseAnywayAndCountTheBreaksNotSaved_WhenABreakIsRefusedAfterTheRoundRobinWasCreated()
+    {
+        var id = Guid.NewGuid();
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderDialog(
+            Api(log, id), EventStart, EventEnd, breakHandler: Api(log, id, HttpStatusCode.UnprocessableEntity));
+        AddBreakRow(cut);
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(new RoundRobinCreated(id, 1), (RoundRobinCreated)_open!.Result);
+    }
+
+    [Fact]
+    public void ShowSavedBreaksAsReadOnlyRowsWithNoRemoveButton_ForEdit()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(breaks: [SavedSnack]);
+
+        Assert.Contains("Breaks · 1", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(("2", "30", "Snack break"), (Value(cut, "Break0After"), Value(cut, "Break0Minutes"), Value(cut, "Break0Label")));
+        Assert.True(cut.Find("#Break0After").HasAttribute("disabled"));
+        Assert.True(cut.Find("#Break0Minutes").HasAttribute("disabled"));
+        Assert.True(cut.Find("#Break0Label").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll("button[aria-label='Remove this break']"));
+    }
+
+    [Fact]
+    public void ShowTheSavedBreakInThePreview_ForEdit()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(breaks: [SavedSnack]);
+
+        Assert.Contains(cut.FindAll(".rrt-slots li"), li => li.TextContent.Trim() == "Snack break · 10:25–10:55");
+        Assert.Contains("Runs 9:00 AM – 12:20 PM (was 11:55 AM without the break).", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SayASavedBreakGoesToo_WhenTheCountIsLoweredBelowIt_ForEdit()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(breaks: [SavedSnack]);
+
+        cut.Find("#RoundRobinSessionCount").Change("2");
+
+        Assert.Contains("The snack break after Session 2 goes with it.", cut.Find(".rrt-reduction").TextContent, StringComparison.Ordinal);
+        Assert.Contains("This break goes with the removed session.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SaveOnlyTheNewBreaks_AndCloseWithTheSavedRoundRobin_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Api(log, Saved.Id), [SavedSnack], Api(log, Saved.Id));
+        AddBreakRow(cut);
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["PATCH /api/roundRobins/" + Saved.Id, "POST /api/roundRobinBreaks"], log);
+        Assert.IsType<RoundRobinDto>((object)_open!.Result);
+    }
+
+    [Fact]
+    public void StayOpenAndSayTheTimingWasSaved_WhenABreakIsRefused_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(
+            Api(log, Saved.Id), [], Api(log, Saved.Id, HttpStatusCode.UnprocessableEntity));
+        AddBreakRow(cut);
+
+        cut.Find("form").Submit();
+
+        Assert.False(_open!.IsCompleted);
+        Assert.Contains("The timing was saved, but a break was refused.", cut.Find("[role=alert].rz-alert, .rz-alert").TextContent, StringComparison.Ordinal);
+        Assert.Contains("A Break lasts 5 to 120 minutes.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CloseWithTheSavedRoundRobinOnCancel_WhenTheTimingWasAlreadySaved_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(
+            Api(log, Saved.Id), [], Api(log, Saved.Id, HttpStatusCode.UnprocessableEntity));
+        AddBreakRow(cut);
+        cut.Find("form").Submit();
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancel").Click();
+
+        Assert.IsType<RoundRobinDto>((object)_open!.Result);
     }
 }

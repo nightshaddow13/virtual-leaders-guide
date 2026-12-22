@@ -89,7 +89,30 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
         Authorize(eventId);
 
         ValidateRanges(resource);
-        await ValidateFitsInEventAsync(resource, eventId, cancellationToken);
+        List<RoundRobinBreak> breaks = await _dbContext.RoundRobinBreaks.AsNoTracking()
+            .Where(b => b.RoundRobinId == resource.Id)
+            .ToListAsync(cancellationToken);
+        await ValidateFitsInEventAsync(resource, eventId, breaks, cancellationToken);
+    }
+
+    /// <remarks>
+    /// Lowering <see cref="RoundRobin.SessionCount"/> deletes every Break that no longer has a Session after it
+    /// (ADR-0085). It runs only once the Round Robin has saved, so a refused or failed PATCH prunes nothing; until it
+    /// runs, <see cref="RoundRobinSchedule.EndsAt"/> ignores such a Break, so a leftover row never changes a time.
+    /// Bulk and idempotent, so it runs on every update rather than only when the count changed.
+    /// </remarks>
+    /// <inheritdoc/>
+    public override async Task OnWriteSucceededAsync(
+        RoundRobin resource, WriteOperationKind writeOperation, CancellationToken cancellationToken)
+    {
+        if (writeOperation == WriteOperationKind.UpdateResource)
+        {
+            await _dbContext.RoundRobinBreaks
+                .Where(b => b.RoundRobinId == resource.Id && b.AfterSession >= resource.SessionCount)
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await base.OnWriteSucceededAsync(resource, writeOperation, cancellationToken);
     }
 
     /// <remarks>
@@ -116,7 +139,7 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
         Guid tabId = resource.TabId!.Value;
         await ValidateSubTabAsync(tabId, resource.SubTabId, cancellationToken);
         ValidateRanges(resource);
-        await ValidateFitsInEventAsync(resource, eventId, cancellationToken);
+        await ValidateFitsInEventAsync(resource, eventId, [], cancellationToken);
         await ValidateScreenIsFreeAsync(tabId, resource.SubTabId, cancellationToken);
 
         resource.EventId = eventId;
@@ -160,7 +183,8 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
     }
 
     /// <remarks>Each bound applies only when the Event has that date: an Event may have no dates at all, and cannot have an end without a start.</remarks>
-    private async Task ValidateFitsInEventAsync(RoundRobin resource, Guid eventId, CancellationToken cancellationToken)
+    private async Task ValidateFitsInEventAsync(
+        RoundRobin resource, Guid eventId, IReadOnlyList<RoundRobinBreak> breaks, CancellationToken cancellationToken)
     {
         (DateTimeOffset? eventStart, DateTimeOffset? eventEnd) = await _dbContext.Events.AsNoTracking()
             .Where(e => e.Id == eventId)
@@ -173,11 +197,14 @@ public sealed class RoundRobinResourceDefinition : JsonApiResourceDefinition<Rou
                 "Starts before the Event.", "The first Session can't start before the Event does.", "/data/attributes/startsAt");
         }
 
-        if (eventEnd is { } end && resource.EndsAt > end)
+        DateTimeOffset endsAt = resource.EndsAt(breaks);
+        if (eventEnd is { } end && endsAt > end)
         {
+            int kept = breaks.Count(b => b.AfterSession < resource.SessionCount);
+            string breakNote = kept switch { 0 => "", 1 => " and 1 break", _ => $" and {kept} breaks" };
             throw PlacementErrors.Unprocessable(
                 "Runs past the Event.",
-                $"{resource.SessionCount} sessions would end at {resource.EndsAt:u}, after the Event ends. Start earlier or run fewer sessions.",
+                $"{resource.SessionCount} sessions{breakNote} would end at {endsAt:u}, after the Event ends. Start earlier or run fewer sessions.",
                 "/data/attributes/startsAt");
         }
     }

@@ -31,6 +31,12 @@ public static class PlacementErrors
     /// <summary>The Section is already a Station of this Round Robin (P7-9, #153).</summary>
     public const string StationDuplicate = "station-duplicate";
 
+    /// <summary>The Round Robin already has a Break after that Session (P7-18, #247).</summary>
+    public const string BreakExists = "break-exists";
+
+    /// <summary>The Group already takes part in this Round Robin (P7-10, #154).</summary>
+    public const string RoundRobinGroupDuplicate = "round-robin-group-duplicate";
+
     /// <summary>A 409 with one of this type's codes.</summary>
     /// <param name="code">The stable error code.</param>
     /// <param name="detail">Human-readable explanation.</param>
