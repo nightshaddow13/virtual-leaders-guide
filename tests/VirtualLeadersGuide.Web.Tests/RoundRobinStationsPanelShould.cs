@@ -94,8 +94,8 @@ public class RoundRobinStationsPanelShould : BunitContext
             TreeWith([_canoeing, _fieldGames], [station]), StubHttpMessageHandler.RespondingWith(HttpStatusCode.OK));
 
         Assert.Contains("1 of 2 Sections", cut.Markup);
-        Assert.Contains("Canoeing", cut.Find(".rrs-list").TextContent);
-        Assert.Contains("· 2 Activities", cut.Find(".rrs-list").TextContent);
+        Assert.Contains("Canoeing", cut.Find(".rrp-list").TextContent);
+        Assert.Contains("· 2 Activities", cut.Find(".rrp-list").TextContent);
         Assert.Contains("Only Sections on this Sub Tab can be Stations.", cut.Markup);
     }
 
@@ -106,7 +106,7 @@ public class RoundRobinStationsPanelShould : BunitContext
             TreeWith([_canoeing, _fieldGames], [StationFor(_canoeing, 0), StationFor(_fieldGames, 3)]),
             StubHttpMessageHandler.RespondingWith(HttpStatusCode.OK));
 
-        IReadOnlyList<string?> stripes = [.. cut.FindAll(".rrs-stripe").Select(s => s.GetAttribute("style"))];
+        IReadOnlyList<string?> stripes = [.. cut.FindAll(".rrp-stripe").Select(s => s.GetAttribute("style"))];
 
         Assert.Contains("var(--vlg-dusk)", stripes[0]);
         Assert.Contains("var(--vlg-amber)", stripes[1]);
@@ -128,7 +128,7 @@ public class RoundRobinStationsPanelShould : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("2 of 2 Sections", cut.Markup));
         Assert.Equal([("POST", "/api/roundRobinStations")], requests);
-        Assert.Equal(2, cut.FindAll(".rrs-list li").Count);
+        Assert.Equal(2, cut.FindAll(".rrp-list li").Count);
         Assert.Equal(0, _staleRaised);
     }
 
@@ -155,7 +155,7 @@ public class RoundRobinStationsPanelShould : BunitContext
 
         cut.Find("button[aria-label='Remove Canoeing']").Click();
 
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".rrs-list li")));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".rrp-list li")));
         Assert.Equal([("DELETE", $"/api/roundRobinStations/{station.Id}")], requests);
         Assert.Contains("0 of 2 Sections", cut.Markup);
     }
@@ -236,6 +236,6 @@ public class RoundRobinStationsPanelShould : BunitContext
         ClickAdd(cut);
 
         cut.WaitForAssertion(() => Assert.Contains("Something went wrong saving that.", cut.Markup));
-        Assert.Empty(cut.FindAll(".rrs-list li"));
+        Assert.Empty(cut.FindAll(".rrp-list li"));
     }
 }

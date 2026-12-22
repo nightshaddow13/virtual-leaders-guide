@@ -112,3 +112,13 @@ internal sealed class InfoPagePlacementAttributesDto
     /// <summary>The Sub Tab's name, as sent on create or move.</summary>
     public string? SubTabName { get; init; }
 }
+
+/// <summary>A participating Group's attributes, as read back and as sent on create (P7-10, #154). <c>eventId</c> and <c>sortOrder</c> are never sent - Api assigns them.</summary>
+internal sealed class RoundRobinGroupAttributesDto
+{
+    public Guid? RoundRobinId { get; init; }
+
+    public Guid? GroupId { get; init; }
+
+    public int? SortOrder { get; init; }
+}

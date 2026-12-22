@@ -1,58 +1,19 @@
-@using VirtualLeadersGuide.Web.Activities
 @using VirtualLeadersGuide.Web.RoundRobins
 @* The Stations panel of the Round Robin page (wireframe 7d; the no-Sections state is 7f). P7-9, #153. *@
 
-<RadzenCard Variant="Variant.Outlined" class="rrs-panel">
-    <div class="rrs-head">
-        <h2>Stations</h2>
-        <span class="rrs-summary">@list.Summary</span>
-    </div>
-
-    @if (list.HasNoSections)
-    {
-        <p class="rrs-empty" role="status">
-            @ScreenLabel has no Sections yet, so there's nothing to rotate through. Place an Activity under a Section
-            here and it can be added as a Station.
-        </p>
-    }
-    else
-    {
-        @if (list.Rows.Count > 0)
-        {
-            <ol class="rrs-list" aria-label="Stations">
-                @foreach (StationRow row in list.Rows)
-                {
-                    <li @key="row.Station.Id">
-                        <span class="rrs-position">@row.Position</span>
-                        <span class="rrs-stripe" aria-hidden="true" style="background: @row.Color"></span>
-                        <span class="rrs-name">
-                            @row.SectionName
-                            <span class="rrs-count">· @(row.ActivityCount == 1 ? "1 Activity" : $"{row.ActivityCount} Activities")</span>
-                        </span>
-                        <button type="button" class="rrs-remove" aria-label="Remove @row.SectionName"
-                                disabled="@busy" @onclick="() => RemoveAsync(row.Station)">&times;</button>
-                    </li>
-                }
-            </ol>
-        }
-
-        <div class="rrs-add">
-            <RadzenDropDown TValue="Guid?" Data="@list.Addable" @bind-Value="selectedSectionId"
-                            TextProperty="@nameof(SectionDto.Name)" ValueProperty="@nameof(SectionDto.Id)"
-                            Placeholder="@(list.AllAdded ? "Every Section here is already a Station" : "Add a Section…")"
-                            Disabled="@(list.AllAdded || busy)" AllowClear="false" class="rrs-select"
-                            aria-label="Section to add as a Station" />
-            <RadzenButton Text="Add" ButtonStyle="ButtonStyle.Light" Click="AddAsync"
-                          Disabled="@(selectedSectionId is null || busy)" />
-        </div>
-
-        <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">
-            Only Sections on this @KindLabel can be Stations. A Group at a Station does any Activity in that Section.
-        </RadzenText>
-    }
-
-    @if (message is not null)
-    {
-        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" AllowClose="false" Text="@message" />
-    }
-</RadzenCard>
+<ParticipationPanel Title="Stations" Summary="@list.Summary" Rows="rows" Addable="addable"
+                    HasNone="list.HasNoSections" AllAdded="list.AllAdded"
+                    AddPlaceholder="Add a Section…" AllAddedPlaceholder="Every Section here is already a Station"
+                    AddLabel="Section to add as a Station"
+                    Add="AddAsync" Remove="RemoveAsync"
+                    InvalidMessage="That Section can no longer be added. The list has been refreshed."
+                    DuplicateMessage="That Section is already a Station. The list has been refreshed."
+                    OnChanged="Rebuild" OnStale="OnStale" OnDenied="OnDenied">
+    <Empty>
+        @ScreenLabel has no Sections yet, so there's nothing to rotate through. Place an Activity under a Section
+        here and it can be added as a Station.
+    </Empty>
+    <Caption>
+        Only Sections on this @KindLabel can be Stations. A Group at a Station does any Activity in that Section.
+    </Caption>
+</ParticipationPanel>

@@ -8,8 +8,7 @@ namespace VirtualLeadersGuide.Api.Data;
 /// A timed rotation plan owned by exactly one <see cref="Data.Tab"/> or <see cref="Data.SubTab"/> (CONTEXT.md's
 /// Round Robin entry, #144). Holds only its timing: every Session's clock time is computed from
 /// <see cref="StartsAt"/>, <see cref="SessionMinutes"/>, <see cref="ChangeoverMinutes"/> and
-/// <see cref="SessionCount"/> (ADR-0062). Its Stations are <see cref="RoundRobinStation"/> rows (P7-9, #153); it names
-/// no Groups yet.
+/// <see cref="SessionCount"/> (ADR-0062). Its Stations are <see cref="RoundRobinStation"/> rows (P7-9, #153) and its participating Groups are <see cref="RoundRobinGroup"/> rows (P7-10, #154).
 /// </summary>
 /// <remarks>
 /// <para>

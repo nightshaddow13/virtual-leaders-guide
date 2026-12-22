@@ -23,4 +23,7 @@ internal static class PlacementErrorCodes
 
     /// <summary>A Section was added as a Station of a Round Robin it already takes part in (P7-9, #153).</summary>
     public const string StationDuplicate = "station-duplicate";
+
+    /// <summary>A Group was added to a Round Robin it already takes part in (P7-10, #154).</summary>
+    public const string RoundRobinGroupDuplicate = "round-robin-group-duplicate";
 }

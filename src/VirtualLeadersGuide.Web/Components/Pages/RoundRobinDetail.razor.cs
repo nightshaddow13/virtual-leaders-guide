@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Radzen;
 using VirtualLeadersGuide.Web.Activities;
 using VirtualLeadersGuide.Web.Events;
+using VirtualLeadersGuide.Web.Groups;
 using VirtualLeadersGuide.Web.RoundRobins;
 using VirtualLeadersGuide.Web.Time;
 
@@ -9,8 +10,8 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 
 /// <remarks>
 /// The Round Robin page (P7-6, #150): wireframe 7d's header - the heading, the timing line, and (P7-7, #151)
-/// the "Edit name &amp; timing" button - the computed Session times, and (P7-9, #153) the Stations panel. Groups and
-/// the grid arrive with P7-10 and P7-11. "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
+/// the "Edit name &amp; timing" button - the computed Session times, (P7-9, #153) the Stations panel and (P7-10, #154) the
+/// Groups panel. The grid arrives with P7-11. "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
 /// access is <see cref="EventPageGate"/>'s job. The owning screen's names come from the Event's tree, which also
 /// proves the Round Robin belongs to this Event: a Round Robin whose Tab isn't in it is treated as not found.
 /// </remarks>
@@ -24,6 +25,12 @@ public partial class RoundRobinDetail
 
     [Inject]
     private ApiPlacementClient PlacementClient { get; set; } = default!;
+
+    [Inject]
+    private ApiGroupClient GroupClient { get; set; } = default!;
+
+    [Inject]
+    private ApiRoundRobinGroupClient RoundRobinGroupClient { get; set; } = default!;
 
     [Inject]
     private DialogService DialogService { get; set; } = default!;
@@ -42,6 +49,8 @@ public partial class RoundRobinDetail
     private PageState state = PageState.Loading;
     private RoundRobinDto? roundRobin;
     private PlacementTreeDto tree = PlacementTreeDto.Empty;
+    private IReadOnlyList<GroupDto> groups = [];
+    private IReadOnlyList<RoundRobinGroupDto> participatingGroups = [];
     private string screenName = "";
     private TimeZoneInfo zone = BrowserTimeZoneAccessor.AssumedTimeZone;
 
@@ -57,9 +66,23 @@ public partial class RoundRobinDetail
                 return;
             }
 
-            PlacementTreeDto loaded = outcome == RoundRobinReadOutcome.Success
-                ? await PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None)
-                : PlacementTreeDto.Empty;
+            if (outcome != RoundRobinReadOutcome.Success)
+            {
+                state = PageState.NotFound;
+                return;
+            }
+
+            Task<PlacementTreeDto> treeLoad = PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None);
+            Task<bool> groupsLoad = TryLoadGroupsAsync();
+            await Task.WhenAll(treeLoad, groupsLoad);
+
+            if (!groupsLoad.Result)
+            {
+                state = PageState.Denied;
+                return;
+            }
+
+            PlacementTreeDto loaded = treeLoad.Result;
             TabDto? tab = dto is null ? null : loaded.Tabs.FirstOrDefault(t => t.Id == dto.TabId);
             if (dto is null || tab is null)
             {
@@ -73,7 +96,7 @@ public partial class RoundRobinDetail
             screenName = subTab is null ? tab.Name : $"{tab.Name} › {subTab.Name}";
             state = PageState.Ready;
         }
-        catch (Exception ex) when (ex is RoundRobinDataUnavailableException or ActivityDataUnavailableException)
+        catch (Exception ex) when (ex is RoundRobinDataUnavailableException or ActivityDataUnavailableException or GroupDataUnavailableException)
         {
             state = PageState.Unavailable;
         }
@@ -131,6 +154,46 @@ public partial class RoundRobinDetail
         {
             state = PageState.Unavailable;
         }
+    }
+
+    /// <remarks>
+    /// The Groups panel's <c>OnStale</c>: a write found the Event's Groups or this Round Robin's participation out of date
+    /// (a Group was deleted, one was added from another tab), so read both again. The panel resets its own list when the
+    /// new participation arrives.
+    /// </remarks>
+    private async Task ReloadGroupsAsync()
+    {
+        try
+        {
+            if (!await TryLoadGroupsAsync())
+            {
+                state = PageState.Denied;
+            }
+        }
+        catch (Exception ex) when (ex is RoundRobinDataUnavailableException or GroupDataUnavailableException)
+        {
+            state = PageState.Unavailable;
+        }
+    }
+
+    /// <summary>Reads the Event's Groups and this Round Robin's participation together and keeps both.</summary>
+    /// <returns><see langword="false"/> when either read was forbidden, in which case nothing is kept.</returns>
+    private async Task<bool> TryLoadGroupsAsync()
+    {
+        Task<(GroupReadOutcome Outcome, IReadOnlyList<GroupDto> Groups)> groupsLoad =
+            GroupClient.ListAsync(EventId, CancellationToken.None);
+        Task<(RoundRobinReadOutcome Outcome, IReadOnlyList<RoundRobinGroupDto> Groups)> participationLoad =
+            RoundRobinGroupClient.ListAsync(RoundRobinId, CancellationToken.None);
+        await Task.WhenAll(groupsLoad, participationLoad);
+
+        if (groupsLoad.Result.Outcome == GroupReadOutcome.Forbidden || participationLoad.Result.Outcome == RoundRobinReadOutcome.Forbidden)
+        {
+            return false;
+        }
+
+        groups = groupsLoad.Result.Groups;
+        participatingGroups = participationLoad.Result.Groups;
+        return true;
     }
 
     private void ShowDenied() => state = PageState.Denied;
