@@ -73,13 +73,10 @@ public partial class RoundRobinDetail
             }
 
             Task<PlacementTreeDto> treeLoad = PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None);
-            Task<(GroupReadOutcome Outcome, IReadOnlyList<GroupDto> Groups)> groupsLoad =
-                GroupClient.ListAsync(EventId, CancellationToken.None);
-            Task<(RoundRobinReadOutcome Outcome, IReadOnlyList<RoundRobinGroupDto> Groups)> participationLoad =
-                RoundRobinGroupClient.ListAsync(RoundRobinId, CancellationToken.None);
-            await Task.WhenAll(treeLoad, groupsLoad, participationLoad);
+            Task<bool> groupsLoad = TryLoadGroupsAsync();
+            await Task.WhenAll(treeLoad, groupsLoad);
 
-            if (groupsLoad.Result.Outcome == GroupReadOutcome.Forbidden || participationLoad.Result.Outcome == RoundRobinReadOutcome.Forbidden)
+            if (!groupsLoad.Result)
             {
                 state = PageState.Denied;
                 return;
@@ -95,8 +92,6 @@ public partial class RoundRobinDetail
 
             roundRobin = dto;
             tree = loaded;
-            groups = groupsLoad.Result.Groups;
-            participatingGroups = participationLoad.Result.Groups;
             SubTabDto? subTab = dto.SubTabId is { } subTabId ? loaded.SubTabs.FirstOrDefault(s => s.Id == subTabId) : null;
             screenName = subTab is null ? tab.Name : $"{tab.Name} › {subTab.Name}";
             state = PageState.Ready;
@@ -170,25 +165,35 @@ public partial class RoundRobinDetail
     {
         try
         {
-            Task<(GroupReadOutcome Outcome, IReadOnlyList<GroupDto> Groups)> groupsLoad =
-                GroupClient.ListAsync(EventId, CancellationToken.None);
-            Task<(RoundRobinReadOutcome Outcome, IReadOnlyList<RoundRobinGroupDto> Groups)> participationLoad =
-                RoundRobinGroupClient.ListAsync(RoundRobinId, CancellationToken.None);
-            await Task.WhenAll(groupsLoad, participationLoad);
-
-            if (groupsLoad.Result.Outcome == GroupReadOutcome.Forbidden || participationLoad.Result.Outcome == RoundRobinReadOutcome.Forbidden)
+            if (!await TryLoadGroupsAsync())
             {
                 state = PageState.Denied;
-                return;
             }
-
-            groups = groupsLoad.Result.Groups;
-            participatingGroups = participationLoad.Result.Groups;
         }
         catch (Exception ex) when (ex is RoundRobinDataUnavailableException or GroupDataUnavailableException)
         {
             state = PageState.Unavailable;
         }
+    }
+
+    /// <summary>Reads the Event's Groups and this Round Robin's participation together and keeps both.</summary>
+    /// <returns><see langword="false"/> when either read was forbidden, in which case nothing is kept.</returns>
+    private async Task<bool> TryLoadGroupsAsync()
+    {
+        Task<(GroupReadOutcome Outcome, IReadOnlyList<GroupDto> Groups)> groupsLoad =
+            GroupClient.ListAsync(EventId, CancellationToken.None);
+        Task<(RoundRobinReadOutcome Outcome, IReadOnlyList<RoundRobinGroupDto> Groups)> participationLoad =
+            RoundRobinGroupClient.ListAsync(RoundRobinId, CancellationToken.None);
+        await Task.WhenAll(groupsLoad, participationLoad);
+
+        if (groupsLoad.Result.Outcome == GroupReadOutcome.Forbidden || participationLoad.Result.Outcome == RoundRobinReadOutcome.Forbidden)
+        {
+            return false;
+        }
+
+        groups = groupsLoad.Result.Groups;
+        participatingGroups = participationLoad.Result.Groups;
+        return true;
     }
 
     private void ShowDenied() => state = PageState.Denied;
