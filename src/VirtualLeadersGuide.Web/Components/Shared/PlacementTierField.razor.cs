@@ -54,6 +54,27 @@ public partial class PlacementTierField
     [Parameter]
     public Func<string, string>? Annotate { get; set; }
 
+    /// <summary>The choice names handed to <c>RadzenAutoComplete</c>, replaced only when the names themselves change.</summary>
+    /// <remarks>
+    /// <c>RadzenAutoComplete</c> clears its value whenever its <c>Data</c> parameter gets a new reference, even one
+    /// holding the same names (its <c>Data</c> setter writes the backing field directly, and current Radzen releases do
+    /// the same). Building the list inline in the markup made a new one every render, so a pick or typed name was
+    /// wiped from the input the moment the parent re-rendered with it (#268). Keeping one instance until the names
+    /// change leaves the text in place. Remove this if Radzen stops resetting on an equal <c>Data</c>.
+    /// </remarks>
+    private List<string> optionNames = [];
+
+    /// <inheritdoc/>
+    /// <remarks>Rebuilds <see cref="optionNames"/> only when the names differ, so <c>Data</c> keeps its reference.</remarks>
+    protected override void OnParametersSet()
+    {
+        List<string> names = Options.Select(o => o.Name).ToList();
+        if (!names.SequenceEqual(optionNames))
+        {
+            optionNames = names;
+        }
+    }
+
     private string? NearDuplicate => PlacementTreeModel.NearDuplicateOf(Options, Value);
 
     /// <remarks>

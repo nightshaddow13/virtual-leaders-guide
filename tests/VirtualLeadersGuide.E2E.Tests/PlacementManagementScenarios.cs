@@ -106,6 +106,25 @@ public class PlacementManagementScenarios : E2ETestBase
             await Expect(Page.Locator(".rz-autocomplete-panel")).ToContainTextAsync("1 activity", InteractiveContainText());
         });
 
+    [Fact(DisplayName = "Given an Event with an existing Tab, when an Admin picks it from the Tab list, then the Tab field keeps its name and Sub Tab unlocks (#268)")]
+    public async Task GivenAnEventWithAnExistingTab_WhenAnAdminPicksItFromTheList_ThenTheTabFieldKeepsItsName() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("Pick Host");
+            (_, Guid first) = await CreateActivityAsync(eventId, "Canoe Basics");
+            (_, Guid second) = await CreateActivityAsync(eventId, "Kayak Basics");
+            string tab = $"e2e-Morning {Guid.NewGuid():n}";
+            await PlaceAndSaveAsync(eventId, first, tab);
+
+            await Page.GotoAsync(ActivityUrl(eventId, second));
+            await Page.Locator("#PlacementTab").ClickAsync();
+            await Page.Locator(".rz-autocomplete-panel").GetByText(tab).ClickAsync();
+
+            await Expect(Page.Locator("#PlacementSubTab")).ToBeVisibleAsync(InteractiveVisible());
+            await Expect(Page.Locator("#PlacementTab")).ToHaveValueAsync(tab, InteractiveValue());
+        });
+
     [Fact(DisplayName = "Given an Activity with an unsaved ghost row, when an Admin clicks Cancel, then they are asked once and can keep editing or discard and leave")]
     public async Task GivenAnActivityWithAnUnsavedGhostRow_WhenAnAdminClicksCancel_ThenTheyAreAskedOnceAndCanKeepEditingOrDiscardAndLeave() =>
         await RunAsync(async () =>
@@ -345,11 +364,17 @@ public class PlacementManagementScenarios : E2ETestBase
         await Expect(Page.Locator(".ptn-pending")).ToHaveCountAsync(0, InteractiveCount());
     }
 
+    /// <remarks>
+    /// Waits for the Tab field to clear once "Place it" lands. The field keeps what was typed until the server's
+    /// re-render empties it, so filling it again first would type the same text over itself (no <c>change</c> event
+    /// on Tab) and then be wiped by that re-render.
+    /// </remarks>
     private async Task PlaceAsync(string tab)
     {
         await Page.Locator("#PlacementTab").FillAsync(tab);
         await Page.Locator("#PlacementTab").PressAsync("Tab");
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Place it" }).ClickAsync();
+        await Expect(Page.Locator("#PlacementTab")).ToHaveValueAsync("", InteractiveValue());
     }
 
     /// <remarks>Creates through the real new-Activity form. A create lands on the new Activity's own page (P5-8, #94), so the id is read straight from that URL.</remarks>

@@ -32,6 +32,25 @@ public class InfoPagePlacementScenarios : E2ETestBase
             await SaveToListAsync(eventId);
         });
 
+    [Fact(DisplayName = "Given an InfoPage with no Placement, when an Admin picks an existing Tab from the list, then the Tab field keeps its name and Sub Tab unlocks (#268)")]
+    public async Task GivenAnUnplacedInfoPage_WhenAnAdminPicksAnExistingTabFromTheList_ThenTheTabFieldKeepsItsName() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventAsync("InfoPage Pick Host");
+            Guid activityId = await CreateActivityAsync(eventId);
+            string tab = Unique("Morning");
+            await PlaceActivityAsync(eventId, activityId, tab);
+            Guid infoPageId = await CreateInfoPageAsync(eventId);
+
+            await OpenEditorAsync(eventId, infoPageId);
+            await Page.Locator("#PlacementTab").ClickAsync();
+            await Page.Locator(".rz-autocomplete-panel").GetByText(tab).ClickAsync();
+
+            await Expect(Page.Locator("#PlacementSubTab")).ToBeVisibleAsync(InteractiveVisible());
+            await Expect(Page.Locator("#PlacementTab")).ToHaveValueAsync(tab, InteractiveValue());
+        });
+
     [Fact(DisplayName = "Given a saved Placement, when the Admin returns to the InfoPage's edit page, then it shows where the InfoPage is placed")]
     public async Task GivenASavedPlacement_WhenTheAdminReturns_ThenTheEditPageShowsWhereItIsPlaced() =>
         await RunAsync(async () =>
