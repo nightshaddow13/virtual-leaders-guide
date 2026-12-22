@@ -64,6 +64,7 @@ public partial class RoundRobinTimingDialog
     private int countInputKey;
     private RoundRobinDto? savedWhileOpen;
     private EditContext editContext = default!;
+    private RoundRobinBreakWriter breakWriter = default!;
 
     /// <remarks>
     /// The dialog is only ever opened from a click, so the circuit is connected and the browser's timezone is
@@ -78,6 +79,7 @@ public partial class RoundRobinTimingDialog
         }
 
         editContext = new EditContext(model);
+        breakWriter = new RoundRobinBreakWriter(BreakClient, model);
         editContext.OnFieldChanged += (_, _) => ClearErrors();
         zone = await TimeZoneAccessor.GetTimeZoneAsync();
         if (Existing is null)
@@ -185,8 +187,8 @@ public partial class RoundRobinTimingDialog
             if (Existing is { } stored)
             {
                 (IReadOnlyList<BreakRow> beforeTiming, afterTiming) = model.OrderedChanges(stored.SessionCount);
-                await RemoveBreaksAsync(sent);
-                await ChangeBreaksAsync(beforeTiming, sent);
+                await breakWriter.RemoveAsync(sent);
+                await breakWriter.ChangeAsync(beforeTiming, sent);
             }
 
             DateTimeOffset startsAt = SessionSchedule.ToUtc(model.StartsAtLocal!.Value, zone);
@@ -202,7 +204,7 @@ public partial class RoundRobinTimingDialog
             switch (outcome)
             {
                 case RoundRobinWriteOutcome.Success:
-                    await ChangeBreaksAsync(afterTiming, sent);
+                    await breakWriter.ChangeAsync(afterTiming, sent);
                     await SaveBreaksAndCloseAsync(saved!, sent);
                     return;
                 case RoundRobinWriteOutcome.Invalid:
@@ -268,7 +270,7 @@ public partial class RoundRobinTimingDialog
         savedWhileOpen = saved;
         model.Breaks.RemoveAll(row => row.IsSaved && row.SavedAfterSession >= saved.SessionCount);
 
-        await AddBreaksAsync(saved, sent);
+        await breakWriter.AddAsync(saved.Id, sent);
 
         int notSaved = model.Breaks.Count(row => !row.IsSaved && row.AfterSession < saved.SessionCount);
         bool everythingLanded = notSaved == 0 && model.ChangedBreaks().Count == 0 && model.RemovedBreaks.Count == 0
@@ -294,135 +296,5 @@ public partial class RoundRobinTimingDialog
                 : sent.Gone && sent.Failures.Count == 0
                     ? "The timing was saved, but a break was removed by someone else. Save again, or cancel to see what is stored."
                     : "The timing was saved, but a break was refused. Fix it below and save again, or cancel to keep what is saved.";
-    }
-
-    /// <summary>What sending the Breaks left behind.</summary>
-    private sealed class BreakSendResult
-    {
-        /// <summary>The per-field messages for Breaks Api refused, keyed to their rows.</summary>
-        public List<FormError> Failures { get; } = [];
-
-        /// <summary>Whether Api refused the caller on any Break.</summary>
-        public bool Forbidden { get; set; }
-
-        /// <summary>Whether Api couldn't be reached for any Break.</summary>
-        public bool Unavailable { get; set; }
-
-        /// <summary>Whether a Break the Director changed was already gone, removed by someone else.</summary>
-        public bool Gone { get; set; }
-
-        /// <summary>Whether any Break write has landed in Api.</summary>
-        public bool Wrote { get; set; }
-    }
-
-    /// <remarks>Deletes each Break the Director removed. One that fails stays on <see cref="RoundRobinFormModel.RemovedBreaks"/> for the next save.</remarks>
-    private async Task RemoveBreaksAsync(BreakSendResult sent)
-    {
-        foreach (BreakRow row in model.RemovedBreaks.ToList())
-        {
-            try
-            {
-                switch (await BreakClient.RemoveAsync(row.SavedId!.Value, CancellationToken.None))
-                {
-                    case RoundRobinBreakWriteOutcome.Success:
-                        model.RemovedBreaks.Remove(row);
-                        sent.Wrote = true;
-                        break;
-                    case RoundRobinBreakWriteOutcome.Forbidden:
-                        sent.Forbidden = true;
-                        break;
-                }
-            }
-            catch (RoundRobinDataUnavailableException)
-            {
-                sent.Unavailable = true;
-            }
-        }
-    }
-
-    /// <remarks>
-    /// Sends each changed Break in the order given, marking the ones that saved as stored. A Break that is already gone
-    /// drops out of the list, since there is nothing left to change.
-    /// </remarks>
-    private async Task ChangeBreaksAsync(IReadOnlyList<BreakRow> rows, BreakSendResult sent)
-    {
-        foreach (BreakRow row in rows)
-        {
-            int index = model.Breaks.IndexOf(row);
-            try
-            {
-                (RoundRobinBreakWriteOutcome outcome, _, IReadOnlyList<FormError> breakErrors) =
-                    await BreakClient.UpdateAsync(row.SavedId!.Value, row.AfterSession, row.Minutes, row.Label, CancellationToken.None);
-
-                switch (outcome)
-                {
-                    case RoundRobinBreakWriteOutcome.Success:
-                        row.MarkSaved(row.SavedId.Value);
-                        sent.Wrote = true;
-                        break;
-                    case RoundRobinBreakWriteOutcome.NotFound:
-                        model.Breaks.Remove(row);
-                        sent.Gone = true;
-                        break;
-                    default:
-                        AddRefusal(sent, index, row, outcome, breakErrors);
-                        break;
-                }
-            }
-            catch (RoundRobinDataUnavailableException)
-            {
-                sent.Unavailable = true;
-            }
-        }
-    }
-
-    /// <remarks>Sends each unsaved Break in Session order, marking the ones that saved and collecting what the rest were refused for.</remarks>
-    private async Task AddBreaksAsync(RoundRobinDto saved, BreakSendResult sent)
-    {
-        foreach (BreakRow row in model.UnsavedBreaks())
-        {
-            int index = model.Breaks.IndexOf(row);
-            try
-            {
-                (RoundRobinBreakWriteOutcome outcome, RoundRobinBreakDto? added, IReadOnlyList<FormError> breakErrors) =
-                    await BreakClient.AddAsync(saved.Id, row.AfterSession, row.Minutes, row.Label, CancellationToken.None);
-
-                if (outcome == RoundRobinBreakWriteOutcome.Success)
-                {
-                    row.MarkSaved(added!.Id);
-                    sent.Wrote = true;
-                }
-                else
-                {
-                    AddRefusal(sent, index, row, outcome, breakErrors);
-                }
-            }
-            catch (RoundRobinDataUnavailableException)
-            {
-                sent.Unavailable = true;
-            }
-        }
-    }
-
-    /// <summary>Records why Api refused a Break write: the messages go on the row's own fields.</summary>
-    private static void AddRefusal(
-        BreakSendResult sent, int index, BreakRow row, RoundRobinBreakWriteOutcome outcome, IReadOnlyList<FormError> breakErrors)
-    {
-        switch (outcome)
-        {
-            case RoundRobinBreakWriteOutcome.Invalid:
-                sent.Failures.AddRange(breakErrors.Count == 0
-                    ? [new FormError(BreakRow.ErrorKey(index, "minutes"), "This break was refused. Check it and try again.")]
-                    : breakErrors.Select(error => new FormError(BreakRow.ErrorKey(index, error.Field), error.Message)));
-                break;
-            case RoundRobinBreakWriteOutcome.AlreadyExists:
-                sent.Failures.Add(new FormError(
-                    BreakRow.ErrorKey(index, "afterSession"),
-                    $"There's already a break after Session {row.AfterSession}. Pick another session or lengthen that one."));
-                break;
-            case RoundRobinBreakWriteOutcome.Forbidden:
-                sent.Forbidden = true;
-                break;
-        }
     }
 }
