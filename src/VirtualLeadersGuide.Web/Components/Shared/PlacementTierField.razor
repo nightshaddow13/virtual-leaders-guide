@@ -13,7 +13,7 @@
     }
     else
     {
-        <RadzenAutoComplete Value="@Value" ValueChanged="@ValueChanged" Data="@Options.Select(o => o.Name).ToList()"
+        <RadzenAutoComplete Value="@Value" ValueChanged="@ValueChanged" Data="@optionNames"
                             Name="@Name" Placeholder="@Placeholder" MinLength="0" OpenOnFocus="true"
                             class="rz-textbox rz-input-md" Style="width: 100%;">
             <Template>
