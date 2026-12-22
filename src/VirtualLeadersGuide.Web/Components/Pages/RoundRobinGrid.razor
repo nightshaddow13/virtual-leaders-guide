@@ -1,0 +1,56 @@
+@using VirtualLeadersGuide.Web.RoundRobins
+@* The rotation grid of the Round Robin page (wireframe 7d; the no-Stations state is 7f). VLG1-7-11, #155. *@
+
+<RadzenCard Variant="Variant.Outlined" class="rrg">
+    <div class="rrg-head">
+        <RadzenText TextStyle="TextStyle.Overline" TagName="TagName.Div">Rotation</RadzenText>
+        <span class="rrg-summary">@model.Summary</span>
+    </div>
+
+    @foreach (string note in model.Notes)
+    {
+        <div class="rrg-note" role="status">@note</div>
+    }
+
+    <div class="rrg-table" role="table" aria-label="Rotation grid" style="--rrg-sessions: @model.Columns.Count">
+        <div class="rrg-row" role="row">
+            <div class="rrg-corner" role="columnheader">GROUP</div>
+            @foreach (GridColumn column in model.Columns)
+            {
+                <div class="rrg-colhead" role="columnheader">
+                    <span class="rrg-session">@column.Heading</span>
+                    <span class="rrg-times">@column.Times</span>
+                </div>
+            }
+        </div>
+        @foreach (GridRow row in model.Rows)
+        {
+            <div class="rrg-row" role="row">
+                <div class="rrg-rowhead" role="rowheader">@row.GroupName</div>
+                @foreach (GridCell cell in row.Cells)
+                {
+                    @if (cell.Kind == GridCellKind.Station)
+                    {
+                        <div class="rrg-cell rrg-station" role="cell" style="background: @cell.Tint; border-left-color: @cell.Color">@cell.Label</div>
+                    }
+                    else
+                    {
+                        <div class="rrg-cell rrg-free" role="cell">@cell.Label</div>
+                    }
+                }
+            </div>
+        }
+    </div>
+
+    @if (model.Legend.Count > 0)
+    {
+        <ul class="rrg-legend" aria-label="Legend">
+            @foreach (GridLegendEntry entry in model.Legend)
+            {
+                <li>
+                    <span class="@(entry.Color is null ? "rrg-swatch rrg-swatch-free" : "rrg-swatch")" style="@(entry.Color is null ? null : $"background: {entry.Color}")" aria-hidden="true"></span>@entry.Label
+                </li>
+            }
+        </ul>
+    }
+</RadzenCard>

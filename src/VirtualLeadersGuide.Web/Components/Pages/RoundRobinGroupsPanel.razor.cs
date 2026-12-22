@@ -38,6 +38,10 @@ public partial class RoundRobinGroupsPanel
     [Parameter]
     public EventCallback OnStale { get; set; }
 
+    /// <summary>Raised after a Station or Group was added or removed, so the page can redraw the rotation grid.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
     /// <summary>Raised when the caller turns out not to be allowed to write to this Event's Round Robins.</summary>
     [Parameter]
     public EventCallback OnDenied { get; set; }
@@ -67,6 +71,13 @@ public partial class RoundRobinGroupsPanel
         list = new GroupParticipationListModel(Groups, RoundRobin.Id, participation);
         rows = [.. list.Rows.Select(row => new ParticipationRow(row.Participation.Id, row.Position, row.GroupName))];
         addable = [.. list.Addable.Select(group => new ParticipationOption(group.Id, group.Name))];
+    }
+
+    /// <remarks>Only for a write that succeeded: redraws the list, then lets the page redraw the grid. <see cref="OnParametersSet"/> rebuilds without it.</remarks>
+    private async Task ChangedAsync()
+    {
+        Rebuild();
+        await OnChanged.InvokeAsync();
     }
 
     private async Task<ParticipationWriteOutcome> AddAsync(Guid groupId)

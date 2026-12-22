@@ -110,7 +110,8 @@ lifecycle, which a Round Robin's participation does not override).
 
 **Stop**:
 One Group's assignment for one Session of a Round Robin — a single cell of the grid. Names either a Station or
-Free Time, never more than one Group.
+Free Time, never more than one Group. Not a stored row: computed from the Round Robin's Stations, Groups and
+Session count, like a Session.
 _Avoid_: Assignment (already taken by Placement and Grant, each a different shape of "attaches one thing to
 another"), Slot, Cell
 

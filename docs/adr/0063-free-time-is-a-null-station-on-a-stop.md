@@ -1,3 +1,7 @@
+---
+status: amended by VLG1-7-11 (#155)
+---
+
 # Free Time is a null Station on a Stop, not a sentinel row
 
 A Round Robin's generator (#144) pads its Station list to match the Group count whenever Groups outnumber
@@ -29,3 +33,11 @@ keep a fake entity out of them.
   nullable, since `Stop.SectionId` has to be optional for this to work at all.
 - See ADR-0064: reaping a Section turns every Stop that named it into Free Time the same way — by nulling
   `SectionId`, not by repointing it at anything.
+
+## Amendment (VLG1-7-11, #155)
+
+ADR-0085 stops storing Stops, so there is no `Stop.SectionId` to be null. The decision's substance survives: Free
+Time is still never a Section, Activity or sentinel entity, only the absence of a Station. It is now a padding slot
+in the computed rotation (a null cell), not a null column on a stored row. The "single null check" and "no
+migration or seed data" consequences hold unchanged; the last consequence, about reaping nulling `SectionId`, is
+moot (see ADR-0064's amendment).

@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0085 (VLG1-7-11, #155)
+---
+
 # Rotation generation is a server-side action endpoint, not a JSON:API write
 
 Generating a Round Robin's grid (P7-12, #156) replaces every `Stop` row for that Round Robin in one operation —

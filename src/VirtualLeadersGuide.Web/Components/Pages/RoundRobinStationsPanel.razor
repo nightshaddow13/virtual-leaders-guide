@@ -8,7 +8,7 @@
                     Add="AddAsync" Remove="RemoveAsync"
                     InvalidMessage="That Section can no longer be added. The list has been refreshed."
                     DuplicateMessage="That Section is already a Station. The list has been refreshed."
-                    OnChanged="Rebuild" OnStale="OnStale" OnDenied="OnDenied">
+                    OnChanged="ChangedAsync" OnStale="OnStale" OnDenied="OnDenied">
     <Empty>
         @ScreenLabel has no Sections yet, so there's nothing to rotate through. Place an Activity under a Section
         here and it can be added as a Station.

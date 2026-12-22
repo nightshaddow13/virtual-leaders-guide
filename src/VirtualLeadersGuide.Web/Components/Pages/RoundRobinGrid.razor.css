@@ -1,0 +1,116 @@
+/* The Round Robin page's rotation grid (wireframe 7d; VLG1-7-11, #155; ADR-0040). Colours come from the --vlg-* tokens so both themes follow;
+   a Station's own colour arrives inline, since it is chosen per Station. */
+
+.rrg-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block-end: 0.6rem;
+}
+
+.rrg-summary {
+    font-size: 0.7rem;
+    color: var(--vlg-ink-faint);
+}
+
+.rrg-note {
+    margin-block-end: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--vlg-radius);
+    background: var(--vlg-amber-tint);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--vlg-ink-muted);
+}
+
+.rrg-table {
+    display: grid;
+    gap: 6px;
+    overflow-x: auto;
+}
+
+/* Rows are transparent wrappers so the table role holds its rows, while the cells still share one grid. */
+.rrg-row {
+    display: grid;
+    grid-template-columns: 84px repeat(var(--rrg-sessions), minmax(7rem, 1fr));
+    gap: 6px;
+    align-items: center;
+}
+
+.rrg-corner,
+.rrg-session {
+    font: 600 0.6rem ui-monospace, monospace;
+    letter-spacing: 0.06em;
+    color: var(--vlg-ink-muted);
+}
+
+.rrg-colhead {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.rrg-times {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--vlg-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.rrg-rowhead {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--vlg-ink);
+}
+
+.rrg-cell {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 9px;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-radius: var(--vlg-radius);
+    font-size: 0.72rem;
+}
+
+.rrg-station {
+    border-left: 3px solid var(--vlg-line);
+    font-weight: 600;
+    color: var(--vlg-ink);
+}
+
+.rrg-free {
+    border: 1px dashed var(--vlg-line);
+    background: var(--vlg-canvas);
+    font-style: italic;
+    color: var(--vlg-ink-muted);
+}
+
+.rrg-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.7rem;
+    color: var(--vlg-ink-muted);
+}
+
+    .rrg-legend li {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+.rrg-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+
+.rrg-swatch-free {
+    border: 1px dashed var(--vlg-line);
+}

@@ -33,6 +33,10 @@ public partial class RoundRobinStationsPanel
     [Parameter]
     public EventCallback OnStale { get; set; }
 
+    /// <summary>Raised after a Station or Group was added or removed, so the page can redraw the rotation grid.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
     /// <summary>Raised when the caller turns out not to be allowed to write to this Event's Round Robins.</summary>
     [Parameter]
     public EventCallback OnDenied { get; set; }
@@ -64,6 +68,13 @@ public partial class RoundRobinStationsPanel
             row.Station.Id, row.Position, row.SectionName, row.Color,
             row.ActivityCount == 1 ? "1 Activity" : $"{row.ActivityCount} Activities"))];
         addable = [.. list.Addable.Select(section => new ParticipationOption(section.Id, section.Name))];
+    }
+
+    /// <remarks>Only for a write that succeeded: redraws the list, then lets the page redraw the grid. <see cref="OnParametersSet"/> rebuilds without it.</remarks>
+    private async Task ChangedAsync()
+    {
+        Rebuild();
+        await OnChanged.InvokeAsync();
     }
 
     private async Task<ParticipationWriteOutcome> AddAsync(Guid sectionId)

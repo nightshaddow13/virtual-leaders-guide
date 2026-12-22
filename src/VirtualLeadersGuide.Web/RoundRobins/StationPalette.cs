@@ -2,7 +2,7 @@ namespace VirtualLeadersGuide.Web.RoundRobins;
 
 /// <summary>
 /// The colour a Station wears wherever it appears - the stripe beside it in the Stations list (wireframe 7d), and
-/// later its cells in the grid (P7-11, #155) - so the two read as one thing.
+/// its cells in the rotation grid (P7-11, #155) - so the two read as one thing.
 /// </summary>
 /// <remarks>
 /// Chosen from <see cref="RoundRobinStationDto.SortOrder"/>, not from list position: a Station's order value is
@@ -20,4 +20,13 @@ public static class StationPalette
     /// <returns>A <c>var(--vlg-...)</c> expression.</returns>
     public static string ColorVar(int sortOrder) =>
         $"var(--vlg-{Tokens[((sortOrder % Tokens.Length) + Tokens.Length) % Tokens.Length]})";
+
+    /// <summary>The soft background of a cell at the Station with order value <paramref name="sortOrder"/>.</summary>
+    /// <remarks>
+    /// The Station's colour mixed into the surface, because the design tokens carry no tint for every Station colour (pine has
+    /// none) and a mix follows the theme on its own.
+    /// </remarks>
+    /// <param name="sortOrder">The Station's <see cref="RoundRobinStationDto.SortOrder"/>.</param>
+    /// <returns>A <c>color-mix()</c> expression.</returns>
+    public static string Tint(int sortOrder) => $"color-mix(in oklab, {ColorVar(sortOrder)} 16%, var(--vlg-surface))";
 }

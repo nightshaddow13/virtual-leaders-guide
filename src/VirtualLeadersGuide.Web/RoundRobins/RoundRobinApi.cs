@@ -11,8 +11,8 @@ namespace VirtualLeadersGuide.Web.RoundRobins;
 
 /// <summary>
 /// The request, send and read plumbing shared by the clients over a Round Robin's Api resources -
-/// <see cref="ApiRoundRobinClient"/> and <see cref="ApiRoundRobinStationClient"/>, and the Groups and Stops clients
-/// still to come - so each holds only its own paths, outcomes and DTO mapping.
+/// <see cref="ApiRoundRobinClient"/>, <see cref="ApiRoundRobinStationClient"/>, <see cref="ApiRoundRobinGroupClient"/>
+/// and <see cref="ApiRoundRobinGridClient"/> - so each holds only its own paths, outcomes and DTO mapping.
 /// </summary>
 /// <remarks>
 /// Every failure the caller didn't plan for surfaces as <see cref="RoundRobinDataUnavailableException"/>, the one

@@ -5,7 +5,7 @@ using VirtualLeadersGuide.Identity.Contracts;
 namespace VirtualLeadersGuide.E2E.Tests;
 
 /// <remarks>
-/// Covers P7-6 (#150, create a Round Robin on a Tab/Sub Tab) through the real UI: Activities → Screens →
+/// Covers P7-6 (#150, create a Round Robin on a Tab/Sub Tab) and the rotation grid (VLG1-7-11, #155) through the real UI: Activities → Screens →
 /// "+ Round Robin" → the minimal Round Robin page. Setup (the Event's dates, an Activity, a Placement) goes
 /// through the UI too, and needs no tracked teardown - deleting the Event removes its Tiers, Placements and
 /// Round Robins (<see cref="E2ETestBase.TrackEvent"/>). Tier names are Guid-suffixed. The Event runs three
@@ -34,8 +34,8 @@ public class RoundRobinScenarios : E2ETestBase
 
             await Expect(Page).ToHaveURLAsync(new Regex($"/dashboard/events/{eventId}/round-robins/[0-9a-f-]{{36}}$"), InteractiveUrl());
             await Expect(Page.Locator("h1")).ToHaveTextAsync("Rotation", InteractiveText());
-            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(4, InteractiveCount());
-            await Expect(Page.Locator(".rrd-sessions li").Last).ToContainTextAsync("11:15–11:55", InteractiveContainText());
+            await Expect(Page.Locator(".rrg-colhead")).ToHaveCountAsync(4, InteractiveCount());
+            await Expect(Page.Locator(".rrg-colhead").Last).ToContainTextAsync("11:15–11:55", InteractiveContainText());
 
             await OpenScreensAsync(eventId);
             await Expect(Row(tab).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Open Round Robin" })).ToBeVisibleAsync(InteractiveVisible());
@@ -158,11 +158,11 @@ public class RoundRobinScenarios : E2ETestBase
             await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Save timing" }).ClickAsync();
 
             await Expect(Page.Locator("h1")).ToHaveTextAsync("Saturday Rotation", InteractiveText());
-            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(3, InteractiveCount());
-            await Expect(Page.Locator(".rrd-sessions li").First).ToContainTextAsync("10:00–10:40", InteractiveContainText());
+            await Expect(Page.Locator(".rrg-colhead")).ToHaveCountAsync(3, InteractiveCount());
+            await Expect(Page.Locator(".rrg-colhead").First).ToContainTextAsync("10:00–10:40", InteractiveContainText());
             await Page.ReloadAsync();
             await Expect(Page.Locator("h1")).ToHaveTextAsync("Saturday Rotation", InteractiveText());
-            await Expect(Page.Locator(".rrd-sessions li")).ToHaveCountAsync(3, InteractiveCount());
+            await Expect(Page.Locator(".rrg-colhead")).ToHaveCountAsync(3, InteractiveCount());
         });
 
     [Fact(DisplayName = "Given a Round Robin, when its edit would run past the Event's end, then the dialog explains and nothing is saved")]
@@ -182,7 +182,7 @@ public class RoundRobinScenarios : E2ETestBase
             await Expect(Page.Locator(".rz-dialog [role=alert]")).ToContainTextAsync("after the Event ends", InteractiveContainText());
             await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Cancel" }).ClickAsync();
             await Page.ReloadAsync();
-            await Expect(Page.Locator(".rrd-sessions li").First).ToContainTextAsync("9:00–9:40", InteractiveContainText());
+            await Expect(Page.Locator(".rrg-colhead").First).ToContainTextAsync("9:00–9:40", InteractiveContainText());
         });
 
     [Fact(DisplayName = "Given the edit dialog, when the Sessions stepper reaches 6 or a larger number is typed, then plus is disabled and the count stays at 6")]
@@ -293,6 +293,46 @@ public class RoundRobinScenarios : E2ETestBase
             await Expect(GroupsPanel.Locator(".rrp-list")).ToContainTextAsync(den2, InteractiveContainText());
         });
 
+    [Fact(DisplayName = "Given a Round Robin with two Stations and two Groups, when a Director opens it, then the grid shows the computed rotation and follows a removed Group")]
+    public async Task GivenARoundRobinWithTwoStationsAndTwoGroups_WhenTheDirectorOpensIt_ThenTheGridShowsTheComputedRotationAndFollowsARemovedGroup() =>
+        await RunAsync(async () =>
+        {
+            await SignInAsAdminAsync();
+            (Guid eventId, _) = await CreateEventWithDatesAsync("Grid Host");
+            string tab = Unique("Saturday");
+            string canoeing = Unique("Canoeing"), fieldGames = Unique("Field Games");
+            await CreateAndPlaceActivityAsync(eventId, tab, canoeing);
+            await CreateAndPlaceActivityAsync(eventId, tab, fieldGames);
+            await CreateRoundRobinAsync(eventId, tab);
+            string roundRobinUrl = Page.Url;
+            string den1 = Unique("Den 1"), den2 = Unique("Den 2");
+            await CreateGroupAsync(eventId, den1);
+            await CreateGroupAsync(eventId, den2);
+            await SignOutAsync();
+            await CreateAndSignInDirectorAsync(eventId);
+            await Page.GotoAsync(roundRobinUrl);
+            await Expect(Page.GetByText("Add Groups above to see the rotation.")).ToBeVisibleAsync(InteractiveVisible());
+
+            await AddStationAsync(canoeing);
+            await AddStationAsync(fieldGames);
+            await AddGroupToRoundRobinAsync(den1);
+            await AddGroupToRoundRobinAsync(den2);
+
+            await Expect(Grid.GetByRole(AriaRole.Rowheader)).ToHaveCountAsync(2, InteractiveCount());
+            await Expect(Grid.GetByRole(AriaRole.Columnheader)).ToHaveCountAsync(5, InteractiveCount());
+            await Expect(Grid.GetByRole(AriaRole.Row).Nth(1).GetByRole(AriaRole.Cell))
+                .ToHaveTextAsync([canoeing, fieldGames, canoeing, fieldGames], InteractiveText());
+            await Expect(Grid.GetByRole(AriaRole.Row).Nth(2).GetByRole(AriaRole.Cell))
+                .ToHaveTextAsync([fieldGames, canoeing, fieldGames, canoeing], InteractiveText());
+
+            await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Remove {den1}" }).ClickAsync();
+            await Expect(Grid.GetByRole(AriaRole.Rowheader)).ToHaveCountAsync(1, InteractiveCount());
+            await Expect(Grid.GetByRole(AriaRole.Rowheader)).ToHaveTextAsync(den2, InteractiveText());
+
+            await Page.ReloadAsync();
+            await Expect(Grid.GetByRole(AriaRole.Rowheader)).ToHaveTextAsync(den2, InteractiveText());
+        });
+
     [Fact(DisplayName = "Given an Event with no Groups, when a Director opens its Round Robin, then the Groups panel says so and links to the Groups screen")]
     public async Task GivenAnEventWithNoGroups_WhenTheDirectorOpensTheRoundRobin_ThenTheGroupsPanelLinksToTheGroupsScreen() =>
         await RunAsync(async () =>
@@ -320,6 +360,9 @@ public class RoundRobinScenarios : E2ETestBase
 
     /// <inheritdoc cref="StationsPanel"/>
     private ILocator GroupsPanel => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Groups" });
+
+    /// <remarks>The rotation grid, found by its accessible name.</remarks>
+    private ILocator Grid => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Rotation grid" });
 
     /// <remarks>Adds a Group to the Event on its Groups screen, so it can then be chosen on a Round Robin.</remarks>
     private async Task CreateGroupAsync(Guid eventId, string name)

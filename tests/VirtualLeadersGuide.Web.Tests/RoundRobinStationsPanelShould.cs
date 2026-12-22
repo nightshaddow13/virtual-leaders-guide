@@ -28,6 +28,7 @@ public class RoundRobinStationsPanelShould : BunitContext
     private readonly SectionDto _canoeing = new() { Id = Guid.NewGuid(), ParentSubTabId = SubTabId, Name = "Canoeing", SortOrder = 0 };
     private readonly SectionDto _fieldGames = new() { Id = Guid.NewGuid(), ParentSubTabId = SubTabId, Name = "Field Games", SortOrder = 1 };
 
+    private int _changedRaised;
     private int _staleRaised;
     private int _deniedRaised;
 
@@ -56,6 +57,7 @@ public class RoundRobinStationsPanelShould : BunitContext
             .Add(p => p.Tree, tree)
             .Add(p => p.RoundRobin, _roundRobin)
             .Add(p => p.ScreenLabel, "Day Activities › Round Robin")
+            .Add(p => p.OnChanged, EventCallback.Factory.Create(this, () => _changedRaised++))
             .Add(p => p.OnStale, EventCallback.Factory.Create(this, () => _staleRaised++))
             .Add(p => p.OnDenied, EventCallback.Factory.Create(this, () => _deniedRaised++)));
     }
@@ -129,6 +131,7 @@ public class RoundRobinStationsPanelShould : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("2 of 2 Sections", cut.Markup));
         Assert.Equal([("POST", "/api/roundRobinStations")], requests);
         Assert.Equal(2, cut.FindAll(".rrp-list li").Count);
+        Assert.Equal(1, _changedRaised);
         Assert.Equal(0, _staleRaised);
     }
 
@@ -193,6 +196,7 @@ public class RoundRobinStationsPanelShould : BunitContext
         ClickAdd(cut);
 
         cut.WaitForAssertion(() => Assert.Equal(1, _staleRaised));
+        Assert.Equal(0, _changedRaised);
         Assert.Contains("can no longer be added", cut.Markup);
     }
 
@@ -209,6 +213,7 @@ public class RoundRobinStationsPanelShould : BunitContext
         ClickAdd(cut);
 
         cut.WaitForAssertion(() => Assert.Equal(1, _staleRaised));
+        Assert.Equal(0, _changedRaised);
         Assert.Contains("That Section is already a Station.", cut.Markup);
         Assert.DoesNotContain("can no longer be added", cut.Markup);
     }
@@ -223,6 +228,7 @@ public class RoundRobinStationsPanelShould : BunitContext
         ClickAdd(cut);
 
         cut.WaitForAssertion(() => Assert.Equal(1, _deniedRaised));
+        Assert.Equal(0, _changedRaised);
         Assert.Equal(0, _staleRaised);
     }
 

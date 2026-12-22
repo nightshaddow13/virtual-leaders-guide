@@ -1,5 +1,5 @@
 ---
-status: amended by P7-9 (#153) - the Station half of the cascade is a database foreign key
+status: amended by P7-9 (#153) - the Station half of the cascade is a database foreign key; amended by VLG1-7-11 (#155) - there is no Stop half
 ---
 
 # Section reaping cascades into Round Robin participation
@@ -54,3 +54,10 @@ code, and Web's `PlacementTreeModel` would need a paired change.
 
 The Stop half (a Stop that named the Section gets a null `SectionId`, i.e. Free Time) and the confirm-dialog line
 are still P7-17's (#161). The Stop table doesn't exist yet.
+
+## Amendment (VLG1-7-11, #155)
+
+The Stop half (a Stop that named the Section becomes Free Time) is moot: ADR-0085 computes the rotation instead of
+storing Stops. Reaping a Section deletes its Station rows (above), and the computed grid follows on its next read,
+with that Section's cells replaced by whatever the rotation now gives. P7-17 (#161) keeps only the confirm-dialog
+line.

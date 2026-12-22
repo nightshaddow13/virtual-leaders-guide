@@ -27,6 +27,7 @@ public class RoundRobinGroupsPanelShould : BunitContext
     private readonly GroupDto _den1 = new() { Id = Guid.NewGuid(), EventId = EventId, Name = "Den 1", SortOrder = 0 };
     private readonly GroupDto _den2 = new() { Id = Guid.NewGuid(), EventId = EventId, Name = "Den 2", SortOrder = 1 };
 
+    private int _changedRaised;
     private int _staleRaised;
     private int _deniedRaised;
 
@@ -46,6 +47,7 @@ public class RoundRobinGroupsPanelShould : BunitContext
             .Add(p => p.Participation, participation)
             .Add(p => p.RoundRobin, _roundRobin)
             .Add(p => p.EventId, EventId)
+            .Add(p => p.OnChanged, EventCallback.Factory.Create(this, () => _changedRaised++))
             .Add(p => p.OnStale, EventCallback.Factory.Create(this, () => _staleRaised++))
             .Add(p => p.OnDenied, EventCallback.Factory.Create(this, () => _deniedRaised++)));
     }
@@ -105,6 +107,7 @@ public class RoundRobinGroupsPanelShould : BunitContext
         cut.WaitForAssertion(() => Assert.Contains("2 of 2 Groups", cut.Markup));
         Assert.Equal([("POST", "/api/roundRobinGroups")], requests);
         Assert.Equal(["Den 1", "Den 2"], cut.FindAll(".rrp-name").Select(n => n.TextContent.Trim()));
+        Assert.Equal(1, _changedRaised);
         Assert.Equal(0, _staleRaised);
     }
 
@@ -125,6 +128,7 @@ public class RoundRobinGroupsPanelShould : BunitContext
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".rrp-list li")));
         Assert.Equal([("DELETE", $"/api/roundRobinGroups/{row.Id}")], requests);
         Assert.Contains("0 of 2 Groups", cut.Markup);
+        Assert.Equal(1, _changedRaised);
     }
 
     [Fact]
@@ -161,6 +165,7 @@ public class RoundRobinGroupsPanelShould : BunitContext
 
         cut.WaitForAssertion(() => Assert.Equal(1, _staleRaised));
         Assert.Contains("That Group can no longer be added.", cut.Markup);
+        Assert.Equal(0, _changedRaised);
     }
 
     [Fact]

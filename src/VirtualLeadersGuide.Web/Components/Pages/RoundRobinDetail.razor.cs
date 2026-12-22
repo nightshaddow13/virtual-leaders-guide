@@ -10,8 +10,8 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 
 /// <remarks>
 /// The Round Robin page (P7-6, #150): wireframe 7d's header - the heading, the timing line, and (P7-7, #151)
-/// the "Edit name &amp; timing" button - the computed Session times, (P7-9, #153) the Stations panel and (P7-10, #154) the
-/// Groups panel. The grid arrives with P7-11. "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
+/// the "Edit name &amp; timing" button - (P7-9, #153) the Stations panel, (P7-10, #154) the Groups panel and (P7-11, #155) the
+/// computed rotation grid, which carries the Session times and is read again after every change that could alter it. "Open Round Robin" on <see cref="ScreenList"/> and a successful create both land here. Event
 /// access is <see cref="EventPageGate"/>'s job. The owning screen's names come from the Event's tree, which also
 /// proves the Round Robin belongs to this Event: a Round Robin whose Tab isn't in it is treated as not found.
 /// </remarks>
@@ -28,6 +28,9 @@ public partial class RoundRobinDetail
 
     [Inject]
     private ApiGroupClient GroupClient { get; set; } = default!;
+
+    [Inject]
+    private ApiRoundRobinGridClient GridClient { get; set; } = default!;
 
     [Inject]
     private ApiRoundRobinGroupClient RoundRobinGroupClient { get; set; } = default!;
@@ -48,6 +51,7 @@ public partial class RoundRobinDetail
 
     private PageState state = PageState.Loading;
     private RoundRobinDto? roundRobin;
+    private RoundRobinGridDto? grid;
     private PlacementTreeDto tree = PlacementTreeDto.Empty;
     private IReadOnlyList<GroupDto> groups = [];
     private IReadOnlyList<RoundRobinGroupDto> participatingGroups = [];
@@ -74,7 +78,8 @@ public partial class RoundRobinDetail
 
             Task<PlacementTreeDto> treeLoad = PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None);
             Task<bool> groupsLoad = TryLoadGroupsAsync();
-            await Task.WhenAll(treeLoad, groupsLoad);
+            Task<(RoundRobinReadOutcome Outcome, RoundRobinGridDto? Grid)> gridLoad = GridClient.GetAsync(RoundRobinId, CancellationToken.None);
+            await Task.WhenAll(treeLoad, groupsLoad, gridLoad);
 
             if (!groupsLoad.Result)
             {
@@ -87,6 +92,11 @@ public partial class RoundRobinDetail
             if (dto is null || tab is null)
             {
                 state = PageState.NotFound;
+                return;
+            }
+
+            if (!KeepGrid(gridLoad.Result.Outcome, gridLoad.Result.Grid))
+            {
                 return;
             }
 
@@ -137,6 +147,7 @@ public partial class RoundRobinDetail
         if (result is RoundRobinDto saved)
         {
             roundRobin = saved;
+            await RefreshGridAsync();
         }
     }
 
@@ -149,6 +160,7 @@ public partial class RoundRobinDetail
         try
         {
             tree = await PlacementClient.GetTreeForEventAsync(EventId, CancellationToken.None);
+            await RefreshGridAsync();
         }
         catch (ActivityDataUnavailableException)
         {
@@ -168,7 +180,10 @@ public partial class RoundRobinDetail
             if (!await TryLoadGroupsAsync())
             {
                 state = PageState.Denied;
+                return;
             }
+
+            await RefreshGridAsync();
         }
         catch (Exception ex) when (ex is RoundRobinDataUnavailableException or GroupDataUnavailableException)
         {
@@ -194,6 +209,41 @@ public partial class RoundRobinDetail
         groups = groupsLoad.Result.Groups;
         participatingGroups = participationLoad.Result.Groups;
         return true;
+    }
+
+    /// <summary>
+    /// Reads the grid again after anything that could change it: a Station or Group added or removed, a timing save, or a
+    /// reload after a stale write. The grid is computed on every read (ADR-0085), so there is nothing to patch locally.
+    /// </summary>
+    private async Task RefreshGridAsync()
+    {
+        try
+        {
+            (RoundRobinReadOutcome outcome, RoundRobinGridDto? fresh) = await GridClient.GetAsync(RoundRobinId, CancellationToken.None);
+            KeepGrid(outcome, fresh);
+        }
+        catch (RoundRobinDataUnavailableException)
+        {
+            state = PageState.Unavailable;
+        }
+    }
+
+    /// <summary>Keeps a grid that was read, or moves the page to the state its failure names.</summary>
+    /// <returns><see langword="true"/> when the grid was kept.</returns>
+    private bool KeepGrid(RoundRobinReadOutcome outcome, RoundRobinGridDto? read)
+    {
+        switch (outcome)
+        {
+            case RoundRobinReadOutcome.Forbidden:
+                state = PageState.Denied;
+                return false;
+            case RoundRobinReadOutcome.NotFound:
+                state = PageState.NotFound;
+                return false;
+            default:
+                grid = read;
+                return true;
+        }
     }
 
     private void ShowDenied() => state = PageState.Denied;
