@@ -321,8 +321,8 @@
     --rz-outline-color: var(--vlg-focus);
 }
 
-/* The one place Radzen selectors are overridden rather than tokens (ADR-0034, P2-24 amendment): the outlined and
-   text variants of the Light style use --rz-base-200, a fill colour, as their text colour. */
+/* Radzen selectors overridden rather than tokens (ADR-0034). P2-24 amendment: the outlined and text variants of
+   the Light style use --rz-base-200, a fill colour, as their text colour. */
 .rz-variant-outlined.rz-badge-light.rz-shade-default,
 .rz-button.rz-variant-outlined.rz-light.rz-shade-default {
     color: var(--vlg-ink-muted);
@@ -332,6 +332,11 @@
 .rz-variant-text.rz-badge-light,
 .rz-button.rz-variant-text.rz-light {
     color: var(--vlg-ink-muted);
+}
+
+/* Dialogs open right of centre without this (ADR-0034, P14-2 amendment). */
+.rz-dialog-wrapper {
+    inset-inline-start: 0;
 }
 
 /* ===========================================================================
