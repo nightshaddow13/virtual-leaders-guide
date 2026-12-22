@@ -11,7 +11,9 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </summary>
 /// <remarks>
 /// Exposed at <c>/api/groups</c> (P7-2, #146), scoped Admin/assigned-Director - see
-/// <see cref="GroupResourceDefinition"/> for the enforcement and ADR-0082 for why a Director may write.
+/// <see cref="GroupResourceDefinition"/> for the enforcement and ADR-0082 for why a Director may write. A Group
+/// takes part in a Round Robin through a <see cref="RoundRobinGroup"/> row (P7-10, #154), which the database deletes
+/// along with the Group.
 /// </remarks>
 [Resource]
 public class Group : Identifiable<Guid>

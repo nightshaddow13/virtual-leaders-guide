@@ -1,0 +1,18 @@
+@using VirtualLeadersGuide.Web.RoundRobins
+@* The Groups panel of the Round Robin page (wireframe 7d). The no-Groups state isn't drawn there, so it mirrors the Stations panel's no-Sections message (7f). P7-10, #154. *@
+
+<ParticipationPanel Title="Groups" Summary="@list.Summary" Rows="rows" Addable="addable"
+                    HasNone="list.HasNoGroups" AllAdded="list.AllAdded"
+                    AddPlaceholder="Add a Group…" AllAddedPlaceholder="Every Group is already taking part"
+                    AddLabel="Group to add to this Round Robin"
+                    Add="AddAsync" Remove="RemoveAsync"
+                    InvalidMessage="That Group can no longer be added. The list has been refreshed."
+                    DuplicateMessage="That Group is already taking part. The list has been refreshed."
+                    OnChanged="Rebuild" OnStale="OnStale" OnDenied="OnDenied">
+    <Empty>
+        This Event has no Groups yet. Add them on the <a href="@ManageGroupsHref">Groups screen</a> and they can take part here.
+    </Empty>
+    <Caption>
+        Order as added, new ones go last. <a href="@ManageGroupsHref">Manage Groups</a>
+    </Caption>
+</ParticipationPanel>

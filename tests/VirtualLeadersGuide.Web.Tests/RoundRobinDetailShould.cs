@@ -57,9 +57,38 @@ public class RoundRobinDetailShould : BunitContext
         })
     });
 
-    private IRenderedComponent<RoundRobinDetail> RenderPage(
-        string role, HttpMessageHandler eventHandler, HttpMessageHandler roundRobinHandler, HttpMessageHandler treeHandler)
+    private static readonly Guid Den1Id = Guid.NewGuid();
+    private static readonly Guid Den2Id = Guid.NewGuid();
+
+    /// <summary>Answers <c>/api/groups</c> with two Groups and <c>/api/roundRobinGroups</c> with Den 1 taking part.</summary>
+    private static HttpMessageHandler GroupsHandler(Guid eventId, HttpStatusCode participationStatus = HttpStatusCode.OK) => new StubHttpMessageHandler(request =>
     {
+        bool participation = request.RequestUri!.AbsolutePath == "/api/roundRobinGroups";
+        if (participation && participationStatus != HttpStatusCode.OK)
+        {
+            return new HttpResponseMessage(participationStatus);
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new
+            {
+                data = participation
+                    ? new object[] { new { type = "roundRobinGroups", id = Guid.NewGuid().ToString(), attributes = new { eventId, roundRobinId = RoundRobinId, groupId = Den1Id, sortOrder = 0 } } }
+                    : [
+                        new { type = "groups", id = Den1Id.ToString(), attributes = new { eventId, name = "Den 1", sortOrder = 0 } },
+                        new { type = "groups", id = Den2Id.ToString(), attributes = new { eventId, name = "Den 2", sortOrder = 1 } }]
+            })
+        };
+    });
+
+    private IRenderedComponent<RoundRobinDetail> RenderPage(
+        string role, HttpMessageHandler eventHandler, HttpMessageHandler roundRobinHandler, HttpMessageHandler treeHandler,
+        HttpMessageHandler? groupsHandler = null)
+    {
+        groupsHandler ??= StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = Array.Empty<object>() });
+        Services.AddSingleton(ApiClientTestFactory.CreateGroupClient(groupsHandler));
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinGroupClient(groupsHandler));
         Services.AddSingleton(ApiClientTestFactory.CreateEventClient(eventHandler));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinClient(roundRobinHandler));
         Services.AddSingleton(ApiClientTestFactory.CreatePlacementClient(treeHandler));
@@ -80,7 +109,7 @@ public class RoundRobinDetailShould : BunitContext
         return RenderPage(role,
             StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = EventResource(eventId) }),
             StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = RoundRobinResource(name, subTab) }),
-            TreeHandler(eventId));
+            TreeHandler(eventId), GroupsHandler(eventId));
     }
 
     [Fact]
@@ -88,6 +117,8 @@ public class RoundRobinDetailShould : BunitContext
     {
         Services.AddSingleton(ApiClientTestFactory.CreateEventClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
         Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
+        Services.AddSingleton(ApiClientTestFactory.CreateGroupClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
+        Services.AddSingleton(ApiClientTestFactory.CreateRoundRobinGroupClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
         Services.AddSingleton(ApiClientTestFactory.CreatePlacementClient(StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound)));
         RadzenTestServices.RegisterRadzenComponentsHost(Services);
         this.AddAuthorization().SetAuthorized("user-1");
@@ -116,9 +147,32 @@ public class RoundRobinDetailShould : BunitContext
 
         Assert.Equal("Stations", cut.Find(".rrd-participation h2").TextContent);
         Assert.Contains("1 of 2 Sections", cut.Find(".rrd-participation").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Canoeing", cut.Find(".rrs-list").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Stations save as you add or remove them. There's no Save button.", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("Groups and the rotation grid are added in later steps.", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Canoeing", cut.Find(".rrp-list").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Stations and Groups save as you add or remove them. There's no Save button.", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("The rotation grid is added in a later step.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShowTheGroupsPanelBesideTheStationsPanel_ForReady()
+    {
+        IRenderedComponent<RoundRobinDetail> cut = RenderReady(null, SubTabId);
+
+        IReadOnlyList<string> headings = [.. cut.FindAll(".rrd-participation h2").Select(h => h.TextContent)];
+        Assert.Equal(["Stations", "Groups"], headings);
+        Assert.Contains("1 of 2 Groups", cut.Find(".rrd-participation").TextContent, StringComparison.Ordinal);
+        Assert.Equal(["Den 1"], cut.FindAll(".rrp-list")[1].QuerySelectorAll(".rrp-name").Select(n => n.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void ShowTheDeniedPanel_WhenTheParticipationReadIsForbidden_ForOnParametersSetAsync()
+    {
+        Guid eventId = Guid.NewGuid();
+        IRenderedComponent<RoundRobinDetail> cut = RenderPage(
+            "Director", StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = EventResource(eventId) }),
+            StubHttpMessageHandler.RespondingWithJson(HttpStatusCode.OK, new { data = RoundRobinResource(null, SubTabId) }),
+            TreeHandler(eventId), GroupsHandler(eventId, HttpStatusCode.Forbidden));
+
+        Assert.Contains("You don't have access to this Round Robin", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -43,10 +43,10 @@ public class ApiRoundRobinStationClientShould
             });
         });
 
-        (RoundRobinStationWriteOutcome outcome, RoundRobinStationDto? station) =
+        (ParticipationWriteOutcome outcome, RoundRobinStationDto? station) =
             await CreateClient(handler).AddAsync(roundRobinId, sectionId, CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.Success, outcome);
+        Assert.Equal(ParticipationWriteOutcome.Success, outcome);
         Assert.Equal(("POST", "/api/roundRobinStations"), (sentMethod, sentPath));
         using JsonDocument body = JsonDocument.Parse(sentBody!);
         JsonElement data = body.RootElement.GetProperty("data");
@@ -64,10 +64,10 @@ public class ApiRoundRobinStationClientShould
     {
         var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.Forbidden);
 
-        (RoundRobinStationWriteOutcome outcome, RoundRobinStationDto? station) =
+        (ParticipationWriteOutcome outcome, RoundRobinStationDto? station) =
             await CreateClient(handler).AddAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.Forbidden, outcome);
+        Assert.Equal(ParticipationWriteOutcome.Forbidden, outcome);
         Assert.Null(station);
     }
 
@@ -78,23 +78,23 @@ public class ApiRoundRobinStationClientShould
             HttpStatusCode.UnprocessableEntity,
             new { errors = new[] { new { status = "422", title = "Not a Section on this screen.", source = new { pointer = "/data/attributes/sectionId" } } } }));
 
-        (RoundRobinStationWriteOutcome outcome, _) =
+        (ParticipationWriteOutcome outcome, _) =
             await CreateClient(handler).AddAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.Invalid, outcome);
+        Assert.Equal(ParticipationWriteOutcome.Invalid, outcome);
     }
 
     [Fact]
-    public async Task ReportAlreadyStation_WhenApiAnswersStationDuplicate_ForAddAsync()
+    public async Task ReportAlreadyTakingPart_WhenApiAnswersStationDuplicate_ForAddAsync()
     {
         var handler = new StubHttpMessageHandler(_ => JsonApiResponse(
             HttpStatusCode.Conflict,
             new { errors = new[] { new { status = "409", code = "station-duplicate", title = "Resource conflict." } } }));
 
-        (RoundRobinStationWriteOutcome outcome, _) =
+        (ParticipationWriteOutcome outcome, _) =
             await CreateClient(handler).AddAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.AlreadyStation, outcome);
+        Assert.Equal(ParticipationWriteOutcome.AlreadyTakingPart, outcome);
     }
 
     [Fact]
@@ -130,9 +130,9 @@ public class ApiRoundRobinStationClientShould
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         });
 
-        RoundRobinStationWriteOutcome outcome = await CreateClient(handler).RemoveAsync(stationId, CancellationToken.None);
+        ParticipationWriteOutcome outcome = await CreateClient(handler).RemoveAsync(stationId, CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.Success, outcome);
+        Assert.Equal(ParticipationWriteOutcome.Success, outcome);
         Assert.Equal(("DELETE", $"/api/roundRobinStations/{stationId}"), (sentMethod, sentPath));
     }
 
@@ -141,9 +141,9 @@ public class ApiRoundRobinStationClientShould
     {
         var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.NotFound);
 
-        RoundRobinStationWriteOutcome outcome = await CreateClient(handler).RemoveAsync(Guid.NewGuid(), CancellationToken.None);
+        ParticipationWriteOutcome outcome = await CreateClient(handler).RemoveAsync(Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.Success, outcome);
+        Assert.Equal(ParticipationWriteOutcome.Success, outcome);
     }
 
     [Fact]
@@ -151,9 +151,9 @@ public class ApiRoundRobinStationClientShould
     {
         var handler = StubHttpMessageHandler.RespondingWith(HttpStatusCode.Forbidden);
 
-        RoundRobinStationWriteOutcome outcome = await CreateClient(handler).RemoveAsync(Guid.NewGuid(), CancellationToken.None);
+        ParticipationWriteOutcome outcome = await CreateClient(handler).RemoveAsync(Guid.NewGuid(), CancellationToken.None);
 
-        Assert.Equal(RoundRobinStationWriteOutcome.Forbidden, outcome);
+        Assert.Equal(ParticipationWriteOutcome.Forbidden, outcome);
     }
 
     [Fact]

@@ -56,6 +56,8 @@ builder.Services.AddResourceDefinition<InfoPagePlacementResourceDefinition>();
 builder.Services.AddResourceDefinition<RoundRobinResourceDefinition>();
 builder.Services.AddResourceDefinition<RoundRobinStationResourceDefinition>();
 builder.Services.AddResourceRepository<RoundRobinStationRepository>();
+builder.Services.AddResourceDefinition<RoundRobinGroupResourceDefinition>();
+builder.Services.AddResourceRepository<RoundRobinGroupRepository>();
 
 var app = builder.Build();
 

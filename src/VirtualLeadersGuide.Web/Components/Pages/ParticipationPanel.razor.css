@@ -1,6 +1,6 @@
-/* The Stations panel (wireframe 7d; P7-9, #153; ADR-0040). Colours come from the --vlg-* tokens so both themes follow. */
+/* The list-and-add panel Stations and Groups share (wireframe 7d; P7-9, #153; P7-10, #154; ADR-0040). Colours come from the --vlg-* tokens so both themes follow. */
 
-.rrs-head {
+.rrp-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -8,19 +8,19 @@
     margin-block-end: 0.75rem;
 }
 
-    .rrs-head h2 {
+    .rrp-head h2 {
         margin: 0;
         font-size: 1rem;
         font-weight: 600;
         color: var(--vlg-ink);
     }
 
-.rrs-summary {
+.rrp-summary {
     font-size: 0.7rem;
     color: var(--vlg-ink-faint);
 }
 
-.rrs-list {
+.rrp-list {
     margin: 0 0 0.6rem;
     padding: 0;
     list-style: none;
@@ -29,41 +29,41 @@
     overflow: hidden;
 }
 
-    .rrs-list li {
+    .rrp-list li {
         display: flex;
         align-items: center;
         gap: 0.6rem;
         padding: 0.45rem 0.65rem;
     }
 
-        .rrs-list li + li {
+        .rrp-list li + li {
             border-block-start: 1px solid var(--vlg-line);
         }
 
-.rrs-position {
+.rrp-position {
     width: 0.9rem;
     font: 600 0.65rem ui-monospace, monospace;
     color: var(--vlg-ink-faint);
 }
 
-.rrs-stripe {
+.rrp-stripe {
     align-self: stretch;
     width: 4px;
     border-radius: 2px;
 }
 
-.rrs-name {
+.rrp-name {
     flex: 1;
     font-size: 0.8rem;
     color: var(--vlg-ink);
 }
 
-.rrs-count {
+.rrp-detail {
     font-size: 0.7rem;
     color: var(--vlg-ink-faint);
 }
 
-.rrs-remove {
+.rrp-remove {
     padding: 0 0.3rem;
     font: inherit;
     font-size: 1rem;
@@ -75,28 +75,28 @@
     cursor: pointer;
 }
 
-    .rrs-remove:disabled {
+    .rrp-remove:disabled {
         opacity: 0.5;
         cursor: default;
     }
 
-    .rrs-remove:focus-visible {
+    .rrp-remove:focus-visible {
         outline: 2px solid var(--vlg-focus);
     }
 
-.rrs-add {
+.rrp-add {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     margin-block-end: 0.5rem;
 }
 
-::deep .rrs-select {
+::deep .rrp-select {
     flex: 1;
     min-width: 0;
 }
 
-.rrs-empty {
+.rrp-empty {
     margin: 0;
     font-size: 0.8rem;
     line-height: 1.5;
