@@ -1,3 +1,5 @@
+using VirtualLeadersGuide.Contracts;
+
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
 /// <summary>One thing wrong with the timing dialog, keyed by the Api attribute it concerns.</summary>
@@ -89,7 +91,7 @@ public sealed class RoundRobinFormModel
 
     private bool IsActive(BreakRow row) =>
         row.AfterSession >= 1 && row.AfterSession < SessionCount
-        && row.Minutes is >= RoundRobinLimits.MinBreakMinutes and <= RoundRobinLimits.MaxBreakMinutes;
+        && row.Minutes is >= RoundRobinBreakLimits.MinMinutes and <= RoundRobinBreakLimits.MaxMinutes;
 
     /// <summary>The first gap with no Break, or <see langword="null"/> when every gap is taken (or there is only one Session).</summary>
     /// <returns>A Session number to put a new Break after.</returns>
@@ -233,16 +235,16 @@ public sealed class RoundRobinFormModel
                     $"There's already a break after Session {row.AfterSession}. Pick another session or lengthen that one."));
             }
 
-            if (row.Minutes is < RoundRobinLimits.MinBreakMinutes or > RoundRobinLimits.MaxBreakMinutes)
+            if (row.Minutes is < RoundRobinBreakLimits.MinMinutes or > RoundRobinBreakLimits.MaxMinutes)
             {
                 errors.Add(new(BreakRow.ErrorKey(index, "minutes"),
-                    $"A break lasts {RoundRobinLimits.MinBreakMinutes} to {RoundRobinLimits.MaxBreakMinutes} minutes."));
+                    $"A break lasts {RoundRobinBreakLimits.MinMinutes} to {RoundRobinBreakLimits.MaxMinutes} minutes."));
             }
 
-            if (row.Label is { Length: > RoundRobinLimits.MaxBreakLabelLength })
+            if (row.Label is { Length: > RoundRobinBreakLimits.MaxLabelLength })
             {
                 errors.Add(new(BreakRow.ErrorKey(index, "label"),
-                    $"Keep the label to {RoundRobinLimits.MaxBreakLabelLength} characters."));
+                    $"Keep the label to {RoundRobinBreakLimits.MaxLabelLength} characters."));
             }
         }
     }

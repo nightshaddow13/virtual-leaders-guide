@@ -37,15 +37,6 @@ public static class RoundRobinLimits
     /// <summary>The changeover a new Round Robin starts with.</summary>
     public const int DefaultChangeoverMinutes = 5;
 
-    /// <summary>The shortest Break, in minutes.</summary>
-    public const int MinBreakMinutes = 5;
-
-    /// <summary>The longest Break, in minutes.</summary>
-    public const int MaxBreakMinutes = 120;
-
-    /// <summary>The longest Break label.</summary>
-    public const int MaxBreakLabelLength = 40;
-
     /// <summary>The length a new Break starts with.</summary>
     public const int DefaultBreakMinutes = 30;
 }

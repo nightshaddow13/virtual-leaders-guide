@@ -1,4 +1,5 @@
 using System.Globalization;
+using VirtualLeadersGuide.Contracts;
 
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
@@ -15,7 +16,7 @@ public readonly record struct SessionSlot(int Number, DateTimeOffset Start, Date
 public readonly record struct BreakGap(int AfterSession, int Minutes, string? Label)
 {
     /// <summary>The name to show: <see cref="Label"/>, or "Break" when blank.</summary>
-    public string Title => string.IsNullOrWhiteSpace(Label) ? RoundRobinBreakDto.DefaultLabel : Label.Trim();
+    public string Title => string.IsNullOrWhiteSpace(Label) ? RoundRobinBreakLimits.DefaultLabel : Label.Trim();
 }
 
 /// <summary>One line of the preview: a Session or a Break, with the clock span it covers.</summary>

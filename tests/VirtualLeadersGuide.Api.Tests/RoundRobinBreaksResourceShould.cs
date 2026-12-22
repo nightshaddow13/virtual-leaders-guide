@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualLeadersGuide.Api.Data;
+using VirtualLeadersGuide.Contracts;
 
 namespace VirtualLeadersGuide.Api.Tests;
 
@@ -67,7 +68,7 @@ public class RoundRobinBreaksResourceShould : IAsyncLifetime
     {
         using HttpClient client = AdminClient();
 
-        HttpResponseMessage response = await PostAsync(client, _roundRobin.Id, 1, 15, new string('x', RoundRobinBreak.MaxLabelLength));
+        HttpResponseMessage response = await PostAsync(client, _roundRobin.Id, 1, 15, new string('x', RoundRobinBreakLimits.MaxLabelLength));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
@@ -190,7 +191,7 @@ public class RoundRobinBreaksResourceShould : IAsyncLifetime
     {
         using HttpClient client = AdminClient();
 
-        HttpResponseMessage response = await PostAsync(client, _roundRobin.Id, 2, 30, new string('x', RoundRobinBreak.MaxLabelLength + 1));
+        HttpResponseMessage response = await PostAsync(client, _roundRobin.Id, 2, 30, new string('x', RoundRobinBreakLimits.MaxLabelLength + 1));
 
         await AssertUnprocessableAsync(response, "/data/attributes/label");
     }

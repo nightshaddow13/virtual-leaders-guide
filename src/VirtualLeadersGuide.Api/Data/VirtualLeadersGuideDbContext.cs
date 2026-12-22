@@ -792,11 +792,11 @@ public class VirtualLeadersGuideDbContext(DbContextOptions<VirtualLeadersGuideDb
         {
             table.HasCheckConstraint("CK_RoundRobinBreaks_AfterSession_Min", "[AfterSession] >= 1");
             table.HasCheckConstraint("CK_RoundRobinBreaks_Minutes_Range",
-                $"[Minutes] BETWEEN {RoundRobinBreak.MinMinutes} AND {RoundRobinBreak.MaxMinutes}");
+                $"[Minutes] BETWEEN {RoundRobinBreakLimits.MinMinutes} AND {RoundRobinBreakLimits.MaxMinutes}");
             table.HasCheckConstraint("CK_RoundRobinBreaks_Label_NotEmpty", "[Label] IS NULL OR TRIM([Label]) <> ''");
         });
 
-        entity.Property(b => b.Label).HasMaxLength(RoundRobinBreak.MaxLabelLength);
+        entity.Property(b => b.Label).HasMaxLength(RoundRobinBreakLimits.MaxLabelLength);
 
         entity.HasOne(b => b.RoundRobin)
             .WithMany()

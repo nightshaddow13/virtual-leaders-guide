@@ -1,3 +1,4 @@
+@using VirtualLeadersGuide.Contracts
 @using VirtualLeadersGuide.Web.RoundRobins
 @* The create and edit timing dialog (wireframe 7c; P7-6 #150, P7-7 #151, Breaks P7-18 #247). *@
 
@@ -85,8 +86,8 @@
                 </div>
                 <div class="vlg-field">
                     <label for="Break@(index)Label">Label <span class="rrt-optional">optional</span></label>
-                    <InputText id="@($"Break{index}Label")" @bind-Value="row.Label" disabled="@row.IsSaved" placeholder="@RoundRobinBreakDto.DefaultLabel"
-                               maxlength="@RoundRobinLimits.MaxBreakLabelLength" class="rz-textbox rz-input-md" />
+                    <InputText id="@($"Break{index}Label")" @bind-Value="row.Label" disabled="@row.IsSaved" placeholder="@RoundRobinBreakLimits.DefaultLabel"
+                               maxlength="@RoundRobinBreakLimits.MaxLabelLength" class="rz-textbox rz-input-md" />
                     @FieldError(BreakRow.ErrorKey(index, "label"))
                 </div>
                 @if (!row.IsSaved)

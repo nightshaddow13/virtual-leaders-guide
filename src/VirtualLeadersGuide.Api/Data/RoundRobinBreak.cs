@@ -1,6 +1,7 @@
 using JsonApiDotNetCore.Controllers;
 using JsonApiDotNetCore.Resources;
 using JsonApiDotNetCore.Resources.Annotations;
+using VirtualLeadersGuide.Contracts;
 
 namespace VirtualLeadersGuide.Api.Data;
 
@@ -24,18 +25,6 @@ namespace VirtualLeadersGuide.Api.Data;
 [Resource(PublicName = "roundRobinBreaks", GenerateControllerEndpoints = JsonApiEndpoints.Query | JsonApiEndpoints.Post)]
 public class RoundRobinBreak : Identifiable<Guid>
 {
-    /// <summary>The shortest a Break may last, in minutes.</summary>
-    public const int MinMinutes = 5;
-
-    /// <summary>The longest a Break may last, in minutes.</summary>
-    public const int MaxMinutes = 120;
-
-    /// <summary>The longest <see cref="Label"/> may be.</summary>
-    public const int MaxLabelLength = 40;
-
-    /// <summary>What a Break with no <see cref="Label"/> is called.</summary>
-    public const string DefaultLabel = "Break";
-
     /// <summary>
     /// The <see cref="Data.Event.Id"/> this Break belongs to, denormalized from its Round Robin's. Never accepted from
     /// the caller - <see cref="RoundRobinBreakResourceDefinition"/> derives it - and has no foreign key or navigation.
@@ -58,7 +47,7 @@ public class RoundRobinBreak : Identifiable<Guid>
     [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate)]
     public int Minutes { get; set; }
 
-    /// <summary>What the Break is called, or <see langword="null"/> to read <see cref="DefaultLabel"/>.</summary>
+    /// <summary>What the Break is called, or <see langword="null"/> to read <see cref="RoundRobinBreakLimits.DefaultLabel"/>.</summary>
     /// <remarks>The setter trims, and a blank value becomes <see langword="null"/>; <c>CK_RoundRobinBreaks_Label_NotEmpty</c> is the backstop.</remarks>
     [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate)]
     public string? Label { get; set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }

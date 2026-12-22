@@ -5,6 +5,7 @@ using JsonApiDotNetCore.Queries.Expressions;
 using JsonApiDotNetCore.Resources;
 using Microsoft.EntityFrameworkCore;
 using VirtualLeadersGuide.Api.Authorization;
+using VirtualLeadersGuide.Contracts;
 
 namespace VirtualLeadersGuide.Api.Data;
 
@@ -106,19 +107,19 @@ public sealed class RoundRobinBreakResourceDefinition : JsonApiResourceDefinitio
                 "/data/attributes/afterSession");
         }
 
-        if (resource.Minutes < RoundRobinBreak.MinMinutes || resource.Minutes > RoundRobinBreak.MaxMinutes)
+        if (resource.Minutes < RoundRobinBreakLimits.MinMinutes || resource.Minutes > RoundRobinBreakLimits.MaxMinutes)
         {
             throw PlacementErrors.Unprocessable(
                 "Length is out of range.",
-                $"A Break lasts {RoundRobinBreak.MinMinutes} to {RoundRobinBreak.MaxMinutes} minutes.",
+                $"A Break lasts {RoundRobinBreakLimits.MinMinutes} to {RoundRobinBreakLimits.MaxMinutes} minutes.",
                 "/data/attributes/minutes");
         }
 
-        if (resource.Label is { Length: > RoundRobinBreak.MaxLabelLength })
+        if (resource.Label is { Length: > RoundRobinBreakLimits.MaxLabelLength })
         {
             throw PlacementErrors.Unprocessable(
                 "Label is too long.",
-                $"A label may be at most {RoundRobinBreak.MaxLabelLength} characters.",
+                $"A label may be at most {RoundRobinBreakLimits.MaxLabelLength} characters.",
                 "/data/attributes/label");
         }
     }

@@ -1,3 +1,4 @@
+using VirtualLeadersGuide.Contracts;
 using VirtualLeadersGuide.Web.RoundRobins;
 
 namespace VirtualLeadersGuide.Web.Tests;
@@ -242,7 +243,7 @@ public class RoundRobinFormModelShould
     public void FlagALabelOverTheLimit_ForValidate()
     {
         RoundRobinFormModel model = Valid();
-        model.AddBreak()!.Label = new string('x', RoundRobinLimits.MaxBreakLabelLength + 1);
+        model.AddBreak()!.Label = new string('x', RoundRobinBreakLimits.MaxLabelLength + 1);
 
         Assert.Contains(model.Validate(null, null, Utc), e => e.Field == BreakRow.ErrorKey(0, "label"));
     }

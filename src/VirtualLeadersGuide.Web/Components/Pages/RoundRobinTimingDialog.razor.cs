@@ -234,6 +234,39 @@ public partial class RoundRobinTimingDialog
         savedWhileOpen = saved;
         model.Breaks.RemoveAll(row => row.IsSaved && row.AfterSession >= saved.SessionCount);
 
+        BreakSendResult sent = await SendBreaksAsync(saved);
+
+        int notSaved = model.Breaks.Count(row => !row.IsSaved && row.AfterSession < saved.SessionCount);
+        if (notSaved == 0 && sent.Failures.Count == 0 && !sent.Forbidden && !sent.Unavailable)
+        {
+            DialogService.Close(IsEdit ? saved : new RoundRobinCreated(saved.Id, 0));
+            return;
+        }
+
+        if (!IsEdit)
+        {
+            DialogService.Close(new RoundRobinCreated(saved.Id, notSaved));
+            return;
+        }
+
+        Existing = saved;
+        errors = sent.Failures;
+        alertMessage = sent.Forbidden
+            ? "The timing was saved, but you don't have permission to add breaks to this Round Robin."
+            : sent.Unavailable
+                ? "The timing was saved, but something went wrong saving a break. Try again."
+                : "The timing was saved, but a break was refused. Fix it below and save again, or cancel to keep what is saved.";
+    }
+
+    /// <summary>What sending the unsaved Breaks left behind.</summary>
+    /// <param name="Failures">The per-field messages for Breaks Api refused, keyed to their rows.</param>
+    /// <param name="Forbidden">Whether Api refused the caller on any Break.</param>
+    /// <param name="Unavailable">Whether Api couldn't be reached for any Break.</param>
+    private readonly record struct BreakSendResult(List<FormError> Failures, bool Forbidden, bool Unavailable);
+
+    /// <remarks>Sends each unsaved Break in Session order, marking the ones that saved and collecting what the rest were refused for.</remarks>
+    private async Task<BreakSendResult> SendBreaksAsync(RoundRobinDto saved)
+    {
         var failures = new List<FormError>();
         bool forbidden = false;
         bool unavailable = false;
@@ -271,25 +304,6 @@ public partial class RoundRobinTimingDialog
             }
         }
 
-        int notSaved = model.Breaks.Count(row => !row.IsSaved && row.AfterSession < saved.SessionCount);
-        if (notSaved == 0 && failures.Count == 0 && !forbidden && !unavailable)
-        {
-            DialogService.Close(IsEdit ? saved : new RoundRobinCreated(saved.Id, 0));
-            return;
-        }
-
-        if (!IsEdit)
-        {
-            DialogService.Close(new RoundRobinCreated(saved.Id, notSaved));
-            return;
-        }
-
-        Existing = saved;
-        errors = failures;
-        alertMessage = forbidden
-            ? "The timing was saved, but you don't have permission to add breaks to this Round Robin."
-            : unavailable
-                ? "The timing was saved, but something went wrong saving a break. Try again."
-                : "The timing was saved, but a break was refused. Fix it below and save again, or cancel to keep what is saved.";
+        return new BreakSendResult(failures, forbidden, unavailable);
     }
 }

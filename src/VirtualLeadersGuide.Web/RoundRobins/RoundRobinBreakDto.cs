@@ -1,11 +1,10 @@
+using VirtualLeadersGuide.Contracts;
+
 namespace VirtualLeadersGuide.Web.RoundRobins;
 
 /// <summary>One Break between two Sessions of a Round Robin, as the dashboard reads it (P7-18, #247; ADR-0085).</summary>
 public sealed class RoundRobinBreakDto
 {
-    /// <summary>What a Break with no label is called.</summary>
-    public const string DefaultLabel = "Break";
-
     /// <summary>The Break's id.</summary>
     public required Guid Id { get; init; }
 
@@ -21,7 +20,7 @@ public sealed class RoundRobinBreakDto
     /// <summary>What the Director called it, or <see langword="null"/> when they didn't.</summary>
     public string? Label { get; init; }
 
-    /// <summary>The name to show: <see cref="Label"/>, or <see cref="DefaultLabel"/> when blank.</summary>
+    /// <summary>The name to show: <see cref="Label"/>, or <see cref="RoundRobinBreakLimits.DefaultLabel"/> when blank.</summary>
     public string Title => ToGap().Title;
 
     /// <summary>This Break as the schedule arithmetic takes it.</summary>
