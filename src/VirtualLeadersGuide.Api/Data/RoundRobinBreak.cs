@@ -12,8 +12,8 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Exposed at <c>/api/roundRobinBreaks</c> (P7-18, #247) with <see cref="JsonApiEndpoints.Query"/> and
-/// <see cref="JsonApiEndpoints.Post"/>; P7-19 (#248) adds Patch and Delete. Scoped Admin/assigned-Director like
+/// Exposed at <c>/api/roundRobinBreaks</c> (P7-18, #247) with <see cref="JsonApiEndpoints.Query"/>,
+/// <see cref="JsonApiEndpoints.Post"/>, <see cref="JsonApiEndpoints.Patch"/> and <see cref="JsonApiEndpoints.Delete"/> (VLG-1-7-19, #248). Scoped Admin/assigned-Director like
 /// <c>/api/roundRobinStations</c>, under the same <see cref="Authorization.RoundRobinAccessPolicy"/> (ADR-0082); see
 /// <see cref="RoundRobinBreakResourceDefinition"/>.
 /// </para>
@@ -22,7 +22,7 @@ namespace VirtualLeadersGuide.Api.Data;
 /// <see cref="Event"/> (ADR-0050, ADR-0072). Deleting the Round Robin deletes the row through the database.
 /// </para>
 /// </remarks>
-[Resource(PublicName = "roundRobinBreaks", GenerateControllerEndpoints = JsonApiEndpoints.Query | JsonApiEndpoints.Post)]
+[Resource(PublicName = "roundRobinBreaks", GenerateControllerEndpoints = JsonApiEndpoints.Query | JsonApiEndpoints.Post | JsonApiEndpoints.Patch | JsonApiEndpoints.Delete)]
 public class RoundRobinBreak : Identifiable<Guid>
 {
     /// <summary>
@@ -40,16 +40,16 @@ public class RoundRobinBreak : Identifiable<Guid>
     public RoundRobin? RoundRobin { get; set; }
 
     /// <summary>The Session this Break follows, 1 to the Round Robin's <c>SessionCount - 1</c>.</summary>
-    [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate | AttrCapabilities.AllowFilter | AttrCapabilities.AllowSort)]
+    [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate | AttrCapabilities.AllowChange | AttrCapabilities.AllowFilter | AttrCapabilities.AllowSort)]
     public int AfterSession { get; set; }
 
     /// <summary>How long the Break lasts, in minutes - the whole gap, in place of the changeover.</summary>
-    [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate)]
+    [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate | AttrCapabilities.AllowChange)]
     public int Minutes { get; set; }
 
     /// <summary>What the Break is called, or <see langword="null"/> to read <see cref="RoundRobinBreakLimits.DefaultLabel"/>.</summary>
     /// <remarks>The setter trims, and a blank value becomes <see langword="null"/>; <c>CK_RoundRobinBreaks_Label_NotEmpty</c> is the backstop.</remarks>
-    [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate)]
+    [Attr(Capabilities = AttrCapabilities.AllowView | AttrCapabilities.AllowCreate | AttrCapabilities.AllowChange)]
     public string? Label { get; set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); }
 
     /// <summary>Creates a new <see cref="RoundRobinBreak"/> from already-valid values - used by test seeding.</summary>

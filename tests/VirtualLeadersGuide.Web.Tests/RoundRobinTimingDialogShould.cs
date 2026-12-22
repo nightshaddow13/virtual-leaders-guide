@@ -632,16 +632,215 @@ public class RoundRobinTimingDialogShould : BunitContext
     }
 
     [Fact]
-    public void ShowSavedBreaksAsReadOnlyRowsWithNoRemoveButton_ForEdit()
+    public void ShowSavedBreaksAsEditableRowsWithARemoveButton_ForEdit()
     {
         IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(breaks: [SavedSnack]);
 
         Assert.Contains("Breaks · 1", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(("2", "30", "Snack break"), (Value(cut, "Break0After"), Value(cut, "Break0Minutes"), Value(cut, "Break0Label")));
-        Assert.True(cut.Find("#Break0After").HasAttribute("disabled"));
-        Assert.True(cut.Find("#Break0Minutes").HasAttribute("disabled"));
-        Assert.True(cut.Find("#Break0Label").HasAttribute("disabled"));
-        Assert.Empty(cut.FindAll("button[aria-label='Remove this break']"));
+        Assert.False(cut.Find("#Break0After").HasAttribute("disabled"));
+        Assert.False(cut.Find("#Break0Minutes").HasAttribute("disabled"));
+        Assert.False(cut.Find("#Break0Label").HasAttribute("disabled"));
+        Assert.Single(cut.FindAll("button[aria-label='Remove this break']"));
+    }
+
+    private static readonly RoundRobinBreakDto SavedFirst = new()
+    {
+        Id = Guid.NewGuid(), RoundRobinId = Saved.Id, AfterSession = 1, Minutes = 20, Label = "Water"
+    };
+
+    private static string BreakPath(RoundRobinBreakDto saved) => $"/api/roundRobinBreaks/{saved.Id}";
+
+    /// <summary>
+    /// Answers every write, logging "METHOD path" in the order they arrive: a Break PATCH with the Break as sent
+    /// (or <paramref name="breakPatch"/> instead), a Break DELETE with 204, and a Round Robin PATCH with
+    /// <paramref name="roundRobinPatch"/> (200 at <paramref name="sessionCount"/> sessions by default).
+    /// </summary>
+    private static StubHttpMessageHandler Writes(
+        List<string> log, int sessionCount = 4, HttpStatusCode? breakPatch = null, HttpStatusCode? roundRobinPatch = null) =>
+        new(request =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            log.Add($"{request.Method} {path}");
+            if (path.StartsWith("/api/roundRobinBreaks/", StringComparison.Ordinal))
+            {
+                if (request.Method == HttpMethod.Delete)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.NoContent);
+                }
+
+                return breakPatch is { } status && status != HttpStatusCode.OK
+                    ? Json(status, new { errors = new[] { new { status = (int)status, title = "No." } } })
+                    : new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return roundRobinPatch is { } refused && refused != HttpStatusCode.OK
+                ? Json(refused, new { errors = new[] { new { status = (int)refused, title = "Runs past the Event.", detail = "Too long.", source = new { pointer = "/data/attributes/startsAt" } } } })
+                : Json(HttpStatusCode.OK, new
+                {
+                    data = new { type = "roundRobins", id = Saved.Id.ToString(), attributes = new { tabId = TabId, subTabId = SubTabId, name = "Saturday", startsAt = Saved.StartsAt, sessionMinutes = 40, changeoverMinutes = 5, sessionCount } }
+                });
+        });
+
+    [Fact]
+    public void SendNoBreakWrite_WhenASavedBreakIsLeftAlone_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedSnack], Writes(log));
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["PATCH /api/roundRobins/" + Saved.Id], log);
+        Assert.IsType<RoundRobinDto>((object)_open!.Result);
+    }
+
+    [Fact]
+    public void SendTheLengthenedBreakAfterTheTiming_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedSnack], Writes(log));
+        cut.Find("#Break0Minutes").Change("45");
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["PATCH /api/roundRobins/" + Saved.Id, "PATCH " + BreakPath(SavedSnack)], log);
+        Assert.IsType<RoundRobinDto>((object)_open!.Result);
+    }
+
+    [Fact]
+    public void SendTheShortenedBreakBeforeTheTiming_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedSnack], Writes(log));
+        cut.Find("#Break0Minutes").Change("10");
+        cut.Find("#Break0Label").Change("");
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["PATCH " + BreakPath(SavedSnack), "PATCH /api/roundRobins/" + Saved.Id], log);
+    }
+
+    [Fact]
+    public void DeleteARemovedBreakBeforeTheTiming_AndCloseWithTheSavedRoundRobin_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedSnack], Writes(log));
+        cut.Find("button[aria-label='Remove this break']").Click();
+
+        Assert.Contains("Breaks · none", cut.Markup, StringComparison.Ordinal);
+        cut.Find("form").Submit();
+
+        Assert.Equal(["DELETE " + BreakPath(SavedSnack), "PATCH /api/roundRobins/" + Saved.Id], log);
+        Assert.IsType<RoundRobinDto>((object)_open!.Result);
+    }
+
+    [Fact]
+    public void SendNothing_WhenARemoveIsCancelled_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedSnack], Writes(log));
+        cut.Find("button[aria-label='Remove this break']").Click();
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancel").Click();
+
+        Assert.Empty(log);
+        Assert.Null(_open!.Result);
+    }
+
+    [Fact]
+    public void FreeTheRemovedBreaksGap_ForANewBreak_ForEdit()
+    {
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(breaks: [SavedFirst]);
+        cut.Find("button[aria-label='Remove this break']").Click();
+
+        AddBreakRow(cut);
+
+        Assert.Equal("1", Value(cut, "Break0After"));
+    }
+
+    [Fact]
+    public void SendAChainOfMovesFromTheEndFirst_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedFirst, SavedSnack], Writes(log));
+        cut.Find("#Break1After").Change("3");
+        cut.Find("#Break0After").Change("2");
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(
+            ["PATCH " + BreakPath(SavedSnack), "PATCH " + BreakPath(SavedFirst), "PATCH /api/roundRobins/" + Saved.Id], log);
+    }
+
+    [Fact]
+    public void SendAMoveOntoANewSessionAfterTheTiming_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log, sessionCount: 5), [SavedSnack], Writes(log, sessionCount: 5));
+        cut.Find("button[aria-label='More sessions']").Click();
+        cut.Find("#Break0After").Change("4");
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(["PATCH /api/roundRobins/" + Saved.Id, "PATCH " + BreakPath(SavedSnack)], log);
+    }
+
+    [Fact]
+    public void RefuseTwoBreaksSwappingPlaces_AndSendNothing_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedFirst, SavedSnack], Writes(log));
+        cut.Find("#Break0After").Change("2");
+        cut.Find("#Break1After").Change("1");
+
+        cut.Find("form").Submit();
+
+        Assert.Empty(log);
+        Assert.Contains("Two breaks can't swap places in one save.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExplainTheDuplicateGap_WhenASavedBreakIsMovedOntoAnother_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(Writes(log), [SavedFirst, SavedSnack], Writes(log));
+        cut.Find("#Break0After").Change("2");
+
+        cut.Find("form").Submit();
+
+        Assert.Empty(log);
+        Assert.Contains("There's already a break after Session 2.", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DropTheRowAndSaySo_WhenAChangedBreakWasRemovedByAnotherDirector_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(
+            Writes(log), [SavedSnack], Writes(log, breakPatch: HttpStatusCode.NotFound));
+        cut.Find("#Break0Minutes").Change("45");
+
+        cut.Find("form").Submit();
+
+        Assert.False(_open!.IsCompleted);
+        Assert.Empty(cut.FindAll(".rrt-break"));
+        Assert.Contains("a break was removed by someone else", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SayTheBreakWasRemovedButTheTimingWasRefused_AndCloseWithTheSavedRoundRobinOnCancel_ForEdit()
+    {
+        var log = new List<string>();
+        IRenderedComponent<RoundRobinTimingDialog> cut = RenderEdit(
+            Writes(log, roundRobinPatch: HttpStatusCode.UnprocessableEntity), [SavedSnack], Writes(log));
+        cut.Find("button[aria-label='Remove this break']").Click();
+
+        cut.Find("form").Submit();
+
+        Assert.False(_open!.IsCompleted);
+        Assert.Contains("Your break changes were saved, but the timing wasn't.", cut.Markup, StringComparison.Ordinal);
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Cancel").Click();
+        Assert.IsType<RoundRobinDto>((object)_open.Result);
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 ---
-status: amends ADR-0062 (P7-18, #247)
+status: amends ADR-0062 (P7-18, #247); amended by VLG-1-7-19 (#248)
 ---
 
 # A Break replaces the changeover and is computed into Session times, not stored as a Session
@@ -40,3 +40,22 @@ if a Break follows Session n and `ChangeoverMinutes` otherwise. Re-timing a late
   can't share code, so change one, change the other, and keep their paired test cases in step.
 - Deleting a Round Robin, or an Event, deletes its Breaks: the foreign key cascades, and Event delete already bulk-deletes
   Round Robins.
+
+## Amendment (VLG-1-7-19, #248)
+
+Saved Breaks can be edited and removed from the same timing dialog.
+
+- A Break's `AfterSession`, `Minutes` and `Label` can change. Its Round Robin never does.
+- A move onto a gap that already has a Break is refused (409 `break-exists`), not merged. Two Breaks trading gaps in one
+  save are refused too, since the first write would collide on the unique `(RoundRobinId, AfterSession)` index; to swap,
+  remove one and add it again.
+- Removing a Break gives its gap back to the changeover. No Stop changes.
+- Every write is checked for fit on its own, against what is stored at that moment. The timing dialog therefore orders
+  its saves so that no edit that ends up fitting is refused: removals, then changes that do not lengthen the day, then
+  the Round Robin's own timing, then the remaining changes, then additions.
+
+### Considered options
+
+- **Delete and re-add for an edit** - rejected: a failed re-add would leave the Break stored nowhere.
+- **One atomic endpoint taking the timing and its Breaks together** - rejected: it couples two resources and goes beyond
+  plain JSON:API.

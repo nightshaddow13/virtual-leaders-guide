@@ -1,6 +1,6 @@
 @using VirtualLeadersGuide.Contracts
 @using VirtualLeadersGuide.Web.RoundRobins
-@* The create and edit timing dialog (wireframe 7c; P7-6 #150, P7-7 #151, Breaks P7-18 #247). *@
+@* The create and edit timing dialog (wireframe 7c; P7-6 #150, P7-7 #151, Breaks P7-18 #247, VLG-1-7-19 #248). *@
 
 <EditForm EditContext="editContext" OnSubmit="SaveAsync">
     <div class="vlg-field">
@@ -64,11 +64,11 @@
         {
             int index = i;
             BreakRow row = model.Breaks[index];
-            bool goesWithSession = row.IsSaved && row.AfterSession >= model.SessionCount;
+            bool goesWithSession = model.GoesWithRemovedSession(row);
             <div class="rrt-break" @key="row">
                 <div class="vlg-field">
                     <label for="Break@(index)After">After</label>
-                    <InputSelect id="@($"Break{index}After")" @bind-Value="row.AfterSession" disabled="@row.IsSaved" class="rz-textbox rz-input-md">
+                    <InputSelect id="@($"Break{index}After")" @bind-Value="row.AfterSession" disabled="@goesWithSession" class="rz-textbox rz-input-md">
                         @foreach (int session in AfterOptions(row))
                         {
                             <option value="@session">Session @session</option>
@@ -79,21 +79,18 @@
                 <div class="vlg-field">
                     <label for="Break@(index)Minutes">Lasts</label>
                     <div class="rrt-unit">
-                        <InputNumber id="@($"Break{index}Minutes")" @bind-Value="row.Minutes" disabled="@row.IsSaved" class="rz-textbox rz-input-md" />
+                        <InputNumber id="@($"Break{index}Minutes")" @bind-Value="row.Minutes" disabled="@goesWithSession" class="rz-textbox rz-input-md" />
                         <span>min</span>
                     </div>
                     @FieldError(BreakRow.ErrorKey(index, "minutes"))
                 </div>
                 <div class="vlg-field">
                     <label for="Break@(index)Label">Label <span class="rrt-optional">optional</span></label>
-                    <InputText id="@($"Break{index}Label")" @bind-Value="row.Label" disabled="@row.IsSaved" placeholder="@RoundRobinBreakLimits.DefaultLabel"
+                    <InputText id="@($"Break{index}Label")" @bind-Value="row.Label" disabled="@goesWithSession" placeholder="@RoundRobinBreakLimits.DefaultLabel"
                                maxlength="@RoundRobinBreakLimits.MaxLabelLength" class="rz-textbox rz-input-md" />
                     @FieldError(BreakRow.ErrorKey(index, "label"))
                 </div>
-                @if (!row.IsSaved)
-                {
-                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" aria-label="Remove this break" Click="@(() => RemoveBreak(row))" />
-                }
+                <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" aria-label="Remove this break" Click="@(() => RemoveBreak(row))" />
                 @if (goesWithSession)
                 {
                     <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div" Class="rrt-break-gone">This break goes with the removed session.</RadzenText>

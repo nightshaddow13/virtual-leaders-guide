@@ -285,4 +285,238 @@ public class RoundRobinFormModelShould
         Assert.Empty(model.ActiveGaps());
         Assert.Empty(model.UnsavedBreaks());
     }
+
+    // --- Editing and removing saved Breaks (VLG-1-7-19, #248; ADR-0085's amendment) ---
+
+    private static RoundRobinFormModel WithSavedBreaks(params (int After, int Minutes, string? Label)[] saved)
+    {
+        var roundRobin = new RoundRobinDto
+        {
+            Id = Guid.NewGuid(), TabId = Guid.NewGuid(), StartsAt = new DateTimeOffset(Nine, TimeSpan.Zero), SessionMinutes = 40, ChangeoverMinutes = 5, SessionCount = 4
+        };
+        return RoundRobinFormModel.From(
+            roundRobin, Utc,
+            [.. saved.Select(s => new RoundRobinBreakDto { Id = Guid.NewGuid(), RoundRobinId = roundRobin.Id, AfterSession = s.After, Minutes = s.Minutes, Label = s.Label })]);
+    }
+
+    [Fact]
+    public void ReadAFreshlyLoadedBreakAsUnchanged_ForIsChanged()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, "Snack"));
+
+        Assert.False(model.Breaks[0].IsChanged);
+        Assert.Empty(model.ChangedBreaks());
+    }
+
+    [Theory]
+    [InlineData(3, 30, "Snack")]
+    [InlineData(2, 45, "Snack")]
+    [InlineData(2, 30, "Lunch")]
+    [InlineData(2, 30, null)]
+    public void ReadAnyDifferentSessionLengthOrLabelAsChanged_ForIsChanged(int after, int minutes, string? label)
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, "Snack"));
+        BreakRow row = model.Breaks[0];
+
+        (row.AfterSession, row.Minutes, row.Label) = (after, minutes, label);
+
+        Assert.True(row.IsChanged);
+        Assert.Equal([row], model.ChangedBreaks());
+    }
+
+    [Theory]
+    [InlineData("  Snack ")]
+    [InlineData("Snack")]
+    public void IgnoreWhitespaceAroundTheLabel_ForIsChanged(string label)
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, "Snack"));
+
+        model.Breaks[0].Label = label;
+
+        Assert.False(model.Breaks[0].IsChanged);
+    }
+
+    [Fact]
+    public void ReadABlankLabelAsNone_ForIsChanged()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, null));
+
+        model.Breaks[0].Label = "  ";
+
+        Assert.False(model.Breaks[0].IsChanged);
+    }
+
+    [Fact]
+    public void RememberASavedRowAndFreeItsGap_ForRemoveBreak()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null));
+        BreakRow row = model.Breaks[0];
+
+        model.RemoveBreak(row);
+
+        Assert.Empty(model.Breaks);
+        Assert.Equal([row], model.RemovedBreaks);
+        Assert.Equal(1, model.FirstFreeGap());
+        Assert.Equal([(1, 20)], model.StoredGaps().Select(g => (g.AfterSession, g.Minutes)));
+    }
+
+    [Fact]
+    public void ForgetAnUnsavedRowWithoutRemembering_ForRemoveBreak()
+    {
+        RoundRobinFormModel model = Valid();
+        BreakRow row = model.AddBreak()!;
+
+        model.RemoveBreak(row);
+
+        Assert.Empty(model.Breaks);
+        Assert.Empty(model.RemovedBreaks);
+    }
+
+    [Fact]
+    public void ExplainTheDuplicate_WhenASavedBreakIsMovedOntoAnother_ForValidate()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null));
+        model.Breaks[0].AfterSession = 2;
+
+        IReadOnlyList<FormError> errors = model.Validate(null, null, Utc);
+
+        Assert.Equal(["break1.afterSession"], errors.Select(e => e.Field));
+        Assert.Contains("already a break after Session 2", errors[0].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AllowAMoveOntoTheGapAnotherBreakLeaves_ForValidate()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null));
+        model.Breaks[1].AfterSession = 3;
+        model.Breaks[0].AfterSession = 2;
+
+        Assert.Empty(model.Validate(null, null, Utc));
+    }
+
+    [Fact]
+    public void RefuseTwoBreaksSwappingPlacesOnceOnTheLaterRow_ForValidate()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null));
+        model.Breaks[0].AfterSession = 2;
+        model.Breaks[1].AfterSession = 1;
+
+        IReadOnlyList<FormError> errors = model.Validate(null, null, Utc);
+
+        Assert.Equal(["break1.afterSession"], errors.Select(e => e.Field));
+        Assert.Contains("can't swap places", errors[0].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RefuseAThreeWayRotationOnce_ForValidate()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null), (3, 10, null));
+        model.Breaks[0].AfterSession = 2;
+        model.Breaks[1].AfterSession = 3;
+        model.Breaks[2].AfterSession = 1;
+
+        IReadOnlyList<FormError> errors = model.Validate(null, null, Utc);
+
+        Assert.Equal(["break2.afterSession"], errors.Select(e => e.Field));
+    }
+
+    [Fact]
+    public void CheckASavedRowsLengthAndLabel_ForValidate()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, null));
+        model.Breaks[0].Minutes = 3;
+        model.Breaks[0].Label = new string('x', RoundRobinBreakLimits.MaxLabelLength + 1);
+
+        Assert.Equal(["break0.minutes", "break0.label"], model.Validate(null, null, Utc).Select(e => e.Field));
+    }
+
+    [Fact]
+    public void SkipASavedRowTheLoweredCountLeavesBehind_ForValidate()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((3, 30, null));
+        model.SessionCount = 3;
+        model.Breaks[0].Minutes = 3;
+
+        Assert.True(model.GoesWithRemovedSession(model.Breaks[0]));
+        Assert.Empty(model.Validate(null, null, Utc));
+        Assert.Empty(model.ChangedBreaks());
+        Assert.Empty(model.ActiveGaps());
+    }
+
+    [Fact]
+    public void SendAShorteningBeforeTheTimingAndALengtheningAfter_ForOrderedChanges()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null));
+        model.Breaks[0].Minutes = 10;
+        model.Breaks[1].Minutes = 45;
+
+        (IReadOnlyList<BreakRow> before, IReadOnlyList<BreakRow> after) = model.OrderedChanges(4);
+
+        Assert.Equal([model.Breaks[0]], before);
+        Assert.Equal([model.Breaks[1]], after);
+    }
+
+    [Fact]
+    public void SendALabelOnlyChangeBeforeTheTiming_ForOrderedChanges()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, "Snack"));
+        model.Breaks[0].Label = "Lunch";
+
+        (IReadOnlyList<BreakRow> before, IReadOnlyList<BreakRow> after) = model.OrderedChanges(4);
+
+        Assert.Equal([model.Breaks[0]], before);
+        Assert.Empty(after);
+    }
+
+    [Fact]
+    public void SendAMoveOntoASessionTheTimingCreatesAfterTheTiming_ForOrderedChanges()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, null));
+        model.SessionCount = 5;
+        model.Breaks[0].AfterSession = 4;
+
+        (IReadOnlyList<BreakRow> before, IReadOnlyList<BreakRow> after) = model.OrderedChanges(4);
+
+        Assert.Empty(before);
+        Assert.Equal([model.Breaks[0]], after);
+    }
+
+    [Fact]
+    public void SendTheBreakThatLeavesAGapBeforeTheOneMovingOntoIt_ForOrderedChanges()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null));
+        model.Breaks[1].AfterSession = 3;
+        model.Breaks[0].AfterSession = 2;
+
+        (IReadOnlyList<BreakRow> before, _) = model.OrderedChanges(4);
+
+        Assert.Equal([model.Breaks[1], model.Breaks[0]], before);
+    }
+
+    [Fact]
+    public void HoldABreakBackWithTheOneItWaitsOn_ForOrderedChanges()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((1, 20, null), (2, 30, null));
+        model.Breaks[1].AfterSession = 3;
+        model.Breaks[1].Minutes = 60;
+        model.Breaks[0].AfterSession = 2;
+
+        (IReadOnlyList<BreakRow> before, IReadOnlyList<BreakRow> after) = model.OrderedChanges(4);
+
+        Assert.Empty(before);
+        Assert.Equal([model.Breaks[1], model.Breaks[0]], after);
+    }
+
+    [Fact]
+    public void UpdateWhatIsStoredOnceAWriteLands_ForMarkSaved()
+    {
+        RoundRobinFormModel model = WithSavedBreaks((2, 30, "Snack"));
+        BreakRow row = model.Breaks[0];
+        row.Minutes = 45;
+
+        row.MarkSaved(row.SavedId!.Value);
+
+        Assert.False(row.IsChanged);
+        Assert.Equal(new BreakGap(2, 45, "Snack"), row.ToSavedGap());
+    }
 }
