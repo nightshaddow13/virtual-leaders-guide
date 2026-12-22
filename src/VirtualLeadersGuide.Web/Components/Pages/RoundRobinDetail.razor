@@ -64,15 +64,17 @@
                         <li><strong>@(item.IsBreak ? item.Label : $"Session {item.Label}")</strong> @SessionSchedule.Range(item.Span, zone)</li>
                     }
                 </ul>
-                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">Groups and the rotation grid are added in later steps.</RadzenText>
+                <RadzenText TextStyle="TextStyle.Caption" TagName="TagName.Div">The rotation grid is added in a later step.</RadzenText>
             </RadzenCard>
 
             <div class="rrd-participation">
                 <RoundRobinStationsPanel Tree="tree" RoundRobin="roundRobin" ScreenLabel="@screenName"
                                          OnStale="ReloadTreeAsync" OnDenied="ShowDenied" />
+                <RoundRobinGroupsPanel Groups="groups" Participation="participatingGroups" RoundRobin="roundRobin" EventId="EventId"
+                                       OnStale="ReloadGroupsAsync" OnDenied="ShowDenied" />
             </div>
 
-            <p class="rrd-footnote">Stations save as you add or remove them. There's no Save button.</p>
+            <p class="rrd-footnote">Stations and Groups save as you add or remove them. There's no Save button.</p>
             break;
     }
 </EventPageGate>

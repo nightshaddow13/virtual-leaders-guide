@@ -9,10 +9,8 @@ namespace VirtualLeadersGuide.Web.Components.Pages;
 /// in the rotation, added and removed as the Director clicks, with no Save button.
 /// </summary>
 /// <remarks>
-/// A write that succeeds changes the panel's own list in place, with no reload. One the server refuses because the
-/// world moved on (the Section was reaped, the Station was added from another tab) raises <see cref="OnStale"/> so
-/// the page reloads the tree, and says so inline. A 403 raises <see cref="OnDenied"/>. Removing never asks first: it
-/// deletes no Section or Activity, and adding the Section back is one click.
+/// Holds the Stations and the writes to them; <see cref="ParticipationPanel"/> draws the list and runs how a write plays
+/// out, which Stations and Groups share. A write that succeeds changes this panel's own list in place, with no reload.
 /// </remarks>
 public partial class RoundRobinStationsPanel
 {
@@ -42,9 +40,8 @@ public partial class RoundRobinStationsPanel
     private PlacementTreeDto? loadedTree;
     private List<RoundRobinStationDto> stations = [];
     private StationListModel list = default!;
-    private Guid? selectedSectionId;
-    private bool busy;
-    private string? message;
+    private IReadOnlyList<ParticipationRow> rows = [];
+    private IReadOnlyList<ParticipationOption> addable = [];
 
     private string KindLabel => RoundRobin.SubTabId is null ? "Tab" : "Sub Tab";
 
@@ -55,84 +52,40 @@ public partial class RoundRobinStationsPanel
         {
             loadedTree = Tree;
             stations = [.. Tree.RoundRobinStations.Where(station => station.RoundRobinId == RoundRobin.Id)];
-            selectedSectionId = null;
         }
 
         Rebuild();
     }
 
-    private void Rebuild() => list = new StationListModel(Tree, RoundRobin, stations);
-
-    private async Task AddAsync()
+    private void Rebuild()
     {
-        if (selectedSectionId is not { } sectionId)
-        {
-            return;
-        }
-
-        await WriteAsync(async () =>
-        {
-            (RoundRobinStationWriteOutcome outcome, RoundRobinStationDto? station) =
-                await StationClient.AddAsync(RoundRobin.Id, sectionId, CancellationToken.None);
-            if (outcome == RoundRobinStationWriteOutcome.Success)
-            {
-                stations.Add(station!);
-                selectedSectionId = null;
-            }
-
-            return outcome;
-        },
-        invalidMessage: "That Section can no longer be added. The list has been refreshed.",
-        duplicateMessage: "That Section is already a Station. The list has been refreshed.");
+        list = new StationListModel(Tree, RoundRobin, stations);
+        rows = [.. list.Rows.Select(row => new ParticipationRow(
+            row.Station.Id, row.Position, row.SectionName, row.Color,
+            row.ActivityCount == 1 ? "1 Activity" : $"{row.ActivityCount} Activities"))];
+        addable = [.. list.Addable.Select(section => new ParticipationOption(section.Id, section.Name))];
     }
 
-    private async Task RemoveAsync(RoundRobinStationDto station) =>
-        await WriteAsync(async () =>
-        {
-            RoundRobinStationWriteOutcome outcome = await StationClient.RemoveAsync(station.Id, CancellationToken.None);
-            if (outcome == RoundRobinStationWriteOutcome.Success)
-            {
-                stations.RemoveAll(s => s.Id == station.Id);
-            }
-
-            return outcome;
-        });
-
-    /// <remarks>
-    /// Shared by Add and Remove: disables the controls while the write is in flight, then maps its outcome to the
-    /// panel's reaction. The two messages are for the outcomes only Add can get, so Remove names neither.
-    /// </remarks>
-    private async Task WriteAsync(
-        Func<Task<RoundRobinStationWriteOutcome>> write, string? invalidMessage = null, string? duplicateMessage = null)
+    private async Task<ParticipationWriteOutcome> AddAsync(Guid sectionId)
     {
-        busy = true;
-        message = null;
-        try
+        (ParticipationWriteOutcome outcome, RoundRobinStationDto? station) =
+            await StationClient.AddAsync(RoundRobin.Id, sectionId, CancellationToken.None);
+        if (outcome == ParticipationWriteOutcome.Success)
         {
-            RoundRobinStationWriteOutcome outcome = await write();
-            switch (outcome)
-            {
-                case RoundRobinStationWriteOutcome.Forbidden:
-                    await OnDenied.InvokeAsync();
-                    return;
-                case RoundRobinStationWriteOutcome.Invalid:
-                    message = invalidMessage;
-                    await OnStale.InvokeAsync();
-                    return;
-                case RoundRobinStationWriteOutcome.AlreadyStation:
-                    message = duplicateMessage;
-                    await OnStale.InvokeAsync();
-                    return;
-            }
+            stations.Add(station!);
         }
-        catch (RoundRobinDataUnavailableException)
+
+        return outcome;
+    }
+
+    private async Task<ParticipationWriteOutcome> RemoveAsync(Guid stationId)
+    {
+        ParticipationWriteOutcome outcome = await StationClient.RemoveAsync(stationId, CancellationToken.None);
+        if (outcome == ParticipationWriteOutcome.Success)
         {
-            message = "Something went wrong saving that. Try again.";
+            stations.RemoveAll(s => s.Id == stationId);
         }
-        finally
-        {
-            busy = false;
-            Rebuild();
-        }
+
+        return outcome;
     }
 }

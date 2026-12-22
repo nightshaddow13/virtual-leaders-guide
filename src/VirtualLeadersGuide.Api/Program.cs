@@ -58,6 +58,8 @@ builder.Services.AddResourceDefinition<RoundRobinStationResourceDefinition>();
 builder.Services.AddResourceRepository<RoundRobinStationRepository>();
 builder.Services.AddResourceDefinition<RoundRobinBreakResourceDefinition>();
 builder.Services.AddResourceRepository<RoundRobinBreakRepository>();
+builder.Services.AddResourceDefinition<RoundRobinGroupResourceDefinition>();
+builder.Services.AddResourceRepository<RoundRobinGroupRepository>();
 
 var app = builder.Build();
 

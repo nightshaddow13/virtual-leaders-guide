@@ -21,6 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (git rev-parse --show-toplevel).Trim()
 Set-Location $root
+$root = (Get-Location).ProviderPath # git prints forward slashes; process command lines use backslashes
 
 $running = Get-CimInstance Win32_Process | Where-Object {
     $_.CommandLine -and $_.CommandLine -like "*$root*" -and $_.Name -match 'VirtualLeadersGuide\.(AppHost|Web|Api)|testhost'
@@ -40,13 +41,24 @@ public class TrustDevCert : ICertificatePolicy { public bool CheckValidationResu
 '@ -ErrorAction SilentlyContinue
 [System.Net.ServicePointManager]::CertificatePolicy = New-Object TrustDevCert
 
-$webUrl = 'https://localhost:7186/' # the main checkout's port; a linked worktree's differs (see docs/runbooks/local-dev-first-time-setup.md)
+# The web app's port depends on the checkout (the main one is 7186, a linked worktree gets its own), so find it from this
+# checkout's own Web process and take the listening port that answers.
+$webUrl = $null
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-$ready = $false
-while ((Get-Date) -lt $deadline -and -not $ready) {
-    try { $ready = (Invoke-WebRequest $webUrl -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { Start-Sleep -Seconds 3 }
+while ((Get-Date) -lt $deadline -and -not $webUrl) {
+    $web = Get-CimInstance Win32_Process | Where-Object {
+        $_.Name -eq 'VirtualLeadersGuide.Web.exe' -and $_.CommandLine -like "*$root*"
+    } | Select-Object -First 1
+    if ($web) {
+        foreach ($port in (Get-NetTCPConnection -OwningProcess $web.ProcessId -State Listen -ErrorAction SilentlyContinue).LocalPort | Sort-Object -Unique) {
+            try {
+                if ((Invoke-WebRequest "https://localhost:$port/" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { $webUrl = "https://localhost:$port/"; break }
+            } catch { }
+        }
+    }
+    if (-not $webUrl) { Start-Sleep -Seconds 3 }
 }
-if (-not $ready) { throw "The web app didn't answer at $webUrl within $TimeoutSeconds seconds. See $log and $log.err." }
+if (-not $webUrl) { throw "The web app didn't answer within $TimeoutSeconds seconds. See $log and $log.err." }
 
 # Api's http port: the lower of the two ports the Api process listens on. The web app can answer before Api is listening.
 $apiPort = $null

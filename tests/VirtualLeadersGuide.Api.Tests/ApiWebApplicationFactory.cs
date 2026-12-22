@@ -522,6 +522,27 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// Creates and persists a <see cref="RoundRobinGroup"/> directly - for tests (P7-10, #154) that need a Group
+    /// already taking part in a Round Robin, or that probe the schema without going through the resource.
+    /// </summary>
+    /// <param name="eventId">The Event the Round Robin belongs to.</param>
+    /// <param name="roundRobinId">The Round Robin.</param>
+    /// <param name="groupId">The Group taking part.</param>
+    /// <param name="sortOrder">Its position among the Round Robin's Groups.</param>
+    /// <returns>The newly persisted row.</returns>
+    public async Task<RoundRobinGroup> CreateRoundRobinGroupAsync(
+        Guid eventId, Guid roundRobinId, Guid groupId, int sortOrder = 0)
+    {
+        using IServiceScope scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<VirtualLeadersGuideDbContext>();
+        RoundRobinGroup row = RoundRobinGroup.Create(eventId, roundRobinId, groupId, sortOrder);
+
+        dbContext.RoundRobinGroups.Add(row);
+        await dbContext.SaveChangesAsync();
+        return row;
+    }
+
+    /// <summary>
     /// A pre-formatted platform-wide <c>Admin</c> role claim (see <see cref="RoleClaimValue.Format"/>), ready
     /// to pass to <see cref="CreateUserClient"/> - for tests (P2-7, #16) exercising Admin-only access to
     /// <c>/api/events</c> without hand-building a <see cref="RoleGrantDto"/>.

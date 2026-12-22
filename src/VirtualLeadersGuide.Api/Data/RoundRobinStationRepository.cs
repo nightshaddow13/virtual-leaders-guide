@@ -2,6 +2,7 @@ using JsonApiDotNetCore.Configuration;
 using JsonApiDotNetCore.Queries;
 using JsonApiDotNetCore.Repositories;
 using JsonApiDotNetCore.Resources;
+using Microsoft.EntityFrameworkCore;
 
 namespace VirtualLeadersGuide.Api.Data;
 
@@ -20,6 +21,8 @@ namespace VirtualLeadersGuide.Api.Data;
 /// </remarks>
 public sealed class RoundRobinStationRepository : EntityFrameworkCoreRepository<RoundRobinStation, Guid>
 {
+    private readonly VirtualLeadersGuideDbContext _dbContext;
+
     /// <summary>Constructs the repository with the services JsonApiDotNetCore's stock repository needs.</summary>
     /// <param name="targetedFields">Passed through to <see cref="EntityFrameworkCoreRepository{TResource,TId}"/>.</param>
     /// <param name="dbContextResolver">Passed through to <see cref="EntityFrameworkCoreRepository{TResource,TId}"/>.</param>
@@ -34,6 +37,7 @@ public sealed class RoundRobinStationRepository : EntityFrameworkCoreRepository<
         ILoggerFactory loggerFactory, IResourceDefinitionAccessor resourceDefinitionAccessor)
         : base(targetedFields, dbContextResolver, resourceGraph, resourceFactory, constraintProviders, loggerFactory, resourceDefinitionAccessor)
     {
+        _dbContext = (VirtualLeadersGuideDbContext)dbContextResolver.GetContext();
     }
 
     /// <inheritdoc/>
@@ -46,7 +50,22 @@ public sealed class RoundRobinStationRepository : EntityFrameworkCoreRepository<
         }
         catch (DataStoreUpdateException)
         {
+            if (!await ParentsStillExistAsync(resourceForDatabase, cancellationToken))
+            {
+                throw;
+            }
+
             throw PlacementErrors.Conflict(PlacementErrors.StationDuplicate, "Another change to this Round Robin's Stations got there first.");
         }
     }
+
+    /// <summary>Whether the Round Robin and the Section a failed add named are both still there.</summary>
+    /// <remarks>
+    /// Only a lost race on the unique indexes is a 409. If either was deleted between the pre-check and the save, the
+    /// failure is a foreign-key one and says nothing about another Director's change, so it stays a server error. This
+    /// reads the rows rather than the database's error code, so it needs no provider-specific handling.
+    /// </remarks>
+    private async Task<bool> ParentsStillExistAsync(RoundRobinStation added, CancellationToken cancellationToken) =>
+        await _dbContext.RoundRobins.AsNoTracking().AnyAsync(r => r.Id == added.RoundRobinId, cancellationToken)
+        && await _dbContext.Sections.AsNoTracking().AnyAsync(p => p.Id == added.SectionId, cancellationToken);
 }

@@ -26,4 +26,7 @@ internal static class PlacementErrorCodes
 
     /// <summary>A Break was added after a Session that already has one (P7-18, #247).</summary>
     public const string BreakExists = "break-exists";
+
+    /// <summary>A Group was added to a Round Robin it already takes part in (P7-10, #154).</summary>
+    public const string RoundRobinGroupDuplicate = "round-robin-group-duplicate";
 }

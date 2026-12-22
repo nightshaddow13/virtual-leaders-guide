@@ -688,6 +688,39 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinGroup", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("GroupId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("RoundRobinId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EventId");
+
+                b.HasIndex("GroupId");
+
+                b.HasIndex("RoundRobinId", "GroupId")
+                    .IsUnique();
+
+                b.HasIndex("RoundRobinId", "SortOrder")
+                    .IsUnique();
+
+                b.ToTable("RoundRobinGroups");
+            });
+
         modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinStation", b =>
             {
                 b.Property<Guid>("Id")
@@ -1111,6 +1144,25 @@ partial class VirtualLeadersGuideDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("RoundRobinId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("RoundRobin");
+            });
+
+        modelBuilder.Entity("VirtualLeadersGuide.Api.Data.RoundRobinGroup", b =>
+            {
+                b.HasOne("VirtualLeadersGuide.Api.Data.Group", "Group")
+                    .WithMany()
+                    .HasForeignKey("GroupId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("VirtualLeadersGuide.Api.Data.RoundRobin", "RoundRobin")
+                    .WithMany()
+                    .HasForeignKey("RoundRobinId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Group");
 
                 b.Navigation("RoundRobin");
             });
