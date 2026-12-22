@@ -170,12 +170,14 @@ public class EventManagementScenarios : E2ETestBase
             await SignInAsAdminAsync();
             (_, string name) = await CreateEventAsync("Not Deleted");
 
+            await UseWideViewportAsync();
             await GoToDashboardFilteredByNameAsync(name);
             ILocator row = EventRow(name);
             await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
 
             ILocator dialog = Page.Locator(".rz-dialog-content");
             await Expect(dialog).ToBeVisibleAsync(InteractiveVisible());
+            await ExpectDialogCentredAsync();
             await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Cancel" }).ClickAsync();
 
             await Expect(dialog).Not.ToBeVisibleAsync();

@@ -1,5 +1,5 @@
 ---
-status: amended by P2-26 (#241) and P2-24 (#226) - see the added sections below
+status: amended by P2-26 (#241), P2-24 (#226) and P14-2 (#243) - see the added sections below
 ---
 
 # Radzen Blazor (free `material` theme) replaces Bootstrap as the UI component library
@@ -128,10 +128,23 @@ The first alias block covered the hue and text tokens but not Radzen's neutral s
 - `--rz-info*` is aliased onto `--vlg-dusk`, `--rz-secondary*` onto `--vlg-campfire`, and
   `--rz-on-info/-secondary/-success/-warning/-danger` onto `--vlg-on-primary`. Radzen's white text was unreadable
   on the lighter dark-theme hues, as was the pink of its focused grid cells.
-- `app.css` overrides Radzen selectors, not tokens, in one place: the outlined and text variants of the Light
-  style. Radzen uses `--rz-base-200` there as a text colour, and no single value works as both that and a fill.
+- `app.css` overrides Radzen selectors, not tokens: the outlined and text variants of the Light
+  style (P14-2, #243, below adds another). Radzen uses `--rz-base-200` there as a text colour, and no single value works as both that and a fill.
 - Two new token pairs: `--vlg-ink-strong` for the top of the neutral scale, and `--vlg-scrim` for the dialog
   backdrop, which has to darken the page in both themes.
 
 `ThemeContrastScenarios` and the Placement Undo scenario (E2E) measure contrast in the browser, so a Radzen
 upgrade that undoes this shows up.
+
+## Amendment (P14-2, #243)
+
+Dialogs opened right of centre in a wide window. Radzen's `.rz-dialog-wrapper` is `position: fixed` and full
+width, but sets no inline inset (its mask sets `inset-inline-start: 0`; the wrapper doesn't). A fixed element with
+no inset keeps its static position, and this ADR has each page declare its own `<RadzenComponents />`, which
+renders inside the centred `.vlg-main` column. So the wrapper started at that column's edge, and the dialog sat
+`(viewport - column) / 2` right of centre, while the scrim covered the whole window.
+
+`app.css` now overrides a second Radzen selector: `.rz-dialog-wrapper { inset-inline-start: 0; }`. It is global
+because Radzen renders the wrapper itself, so a scoped rule would need a `::deep` wrapper on every hosting page.
+Moving `<RadzenComponents />` into `MainLayout` stays rejected (a circuit on every page). E2E scenarios that open
+a dialog at 1920x1080 check it is centred, so a Radzen upgrade that changes the wrapper shows up.
