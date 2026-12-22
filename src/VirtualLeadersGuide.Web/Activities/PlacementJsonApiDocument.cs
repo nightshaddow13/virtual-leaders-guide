@@ -116,11 +116,15 @@ internal sealed class InfoPagePlacementAttributesDto
 /// <summary>A Break's attributes, as read back and as sent on create (P7-18, #247). <c>eventId</c> is never sent - Api derives it from the Round Robin.</summary>
 internal sealed class RoundRobinBreakAttributesDto
 {
+    /// <summary>The Round Robin the Break belongs to (create-only).</summary>
     public Guid? RoundRobinId { get; init; }
 
+    /// <summary>The Session the Break follows (create-only).</summary>
     public int? AfterSession { get; init; }
 
+    /// <summary>How long the Break lasts, in minutes.</summary>
     public int? Minutes { get; init; }
 
+    /// <summary>The optional label; blank is stored as none.</summary>
     public string? Label { get; init; }
 }

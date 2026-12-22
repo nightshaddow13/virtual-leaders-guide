@@ -22,7 +22,7 @@ public sealed class RoundRobinBreakDto
     public string? Label { get; init; }
 
     /// <summary>The name to show: <see cref="Label"/>, or <see cref="DefaultLabel"/> when blank.</summary>
-    public string Title => string.IsNullOrWhiteSpace(Label) ? DefaultLabel : Label;
+    public string Title => ToGap().Title;
 
     /// <summary>This Break as the schedule arithmetic takes it.</summary>
     /// <returns>The gap it fills.</returns>

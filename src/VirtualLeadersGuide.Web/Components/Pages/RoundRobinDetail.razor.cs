@@ -138,6 +138,7 @@ public partial class RoundRobinDetail
         }
     }
 
+    /// <remarks>The loaded Breaks as the gaps <see cref="SessionSchedule"/> reads, so the caption and the Session list move with them.</remarks>
     private IReadOnlyList<BreakGap> Gaps => [.. breaks.Select(b => b.ToGap())];
 
     /// <remarks>
